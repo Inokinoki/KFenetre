@@ -1,0 +1,53 @@
+diff -ru --strip-trailing-cr a/shell/windows/layershell/LayerShellQt/zorder_win.cpp b/shell/windows/layershell/LayerShellQt/zorder_win.cpp
+--- a/shell/windows/layershell/LayerShellQt/zorder_win.cpp	2026-12-13 18:06:23.648210900 +0100
++++ b/shell/windows/layershell/LayerShellQt/zorder_win.cpp	2026-12-13 18:06:23.513886500 +0100
+@@ -2,6 +2,7 @@
+     SPDX-FileCopyrightText: 2026 KFenetre contributors
+     SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ */
++#include <cwchar>
+ #include <QtGlobal>
+ #include <windows.h>
+ #include <shellapi.h>
+@@ -67,11 +68,40 @@
+     HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
+     MONITORINFO mi{sizeof(mi)};
+     GetMonitorInfoW(mon, &mi);
++    // Plasma's exclusive zone can exceed the panel itself (floating margin etc.); never reserve more
++    // than the window actually covers from the screen edge, or maximized windows stop short of the panel.
++    int extent = 0;
++    switch (edge) {
++    case 1:
++        extent = win.bottom - mi.rcMonitor.top;
++        break;
++    case 2:
++        extent = mi.rcMonitor.bottom - win.top;
++        break;
++    case 4:
++        extent = win.right - mi.rcMonitor.left;
++        break;
++    default:
++        extent = mi.rcMonitor.right - win.left;
++        break;
++    }
++    if (extent > 0 && extent < zonePx) {
++        zonePx = extent;
++    }
+     RECT rc = mi.rcMonitor;
+     abd.uEdge = edge == 1 ? ABE_TOP : edge == 2 ? ABE_BOTTOM : edge == 4 ? ABE_LEFT : ABE_RIGHT;
+     SHAppBarMessage(ABM_NEW, &abd);
+     abd.rc = rc;
+-    SHAppBarMessage(ABM_QUERYPOS, &abd);
++    // In replacement mode Explorer's taskbar is hidden but may still be registered as an appbar:
++    // do not let ABM_QUERYPOS carve its space out of ours.
++    static const bool replaceMode = GetEnvironmentVariableW(L"KFENETRE_MODE", nullptr, 0) > 0 && []() {
++        wchar_t buf[16] = {};
++        GetEnvironmentVariableW(L"KFENETRE_MODE", buf, 16);
++        return wcscmp(buf, L"replace") == 0;
++    }();
++    if (!replaceMode) {
++        SHAppBarMessage(ABM_QUERYPOS, &abd);
++    }
+     switch (abd.uEdge) {
+     case ABE_TOP:
+         abd.rc.bottom = abd.rc.top + zonePx;

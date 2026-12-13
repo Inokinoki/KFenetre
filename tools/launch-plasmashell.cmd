@@ -9,8 +9,7 @@ set QML2_IMPORT_PATH=%CRAFTROOT%\qml
 set XDG_DATA_DIRS=%CRAFTROOT%\bin\data;%CRAFTROOT%\share
 if not defined KFENETRE_MODE set KFENETRE_MODE=companion
 set QSG_RHI_PREFER_SOFTWARE_RENDERER=1
-rem Qt 6.10 windows11 style does not paint Dolphin's item selection (selected labels vanish); windowsvista does.
-set QT_STYLE_OVERRIDE=windowsvista
+rem NOTE: do NOT set QT_STYLE_OVERRIDE here: it also hits QtQuick Controls and breaks all QML applets ("module windowsvista is not installed"). Use run-kapp.cmd for Dolphin.
 set "QT_FORCE_STDERR_LOGGING=1"
 set "QT_ASSUME_STDERR_HAS_CONSOLE=1"
 set "QT_LOGGING_TO_CONSOLE=1"
@@ -18,7 +17,8 @@ set "QT_LOGGING_RULES=*.debug=false;kde.plasmashell.debug=true;kf.plasma.quick.d
 rem global shortcut daemon (host for KGlobalAccelD)
 tasklist /fi "imagename eq kfenetre-globalaccel.exe" | find /i "kfenetre-globalaccel.exe" >nul || start "" /b "%CRAFTROOT%\bin\kfenetre-globalaccel.exe"
 rem notification-area host (Shell_TrayWnd -> StatusNotifierItem)
-tasklist /fi "imagename eq kfenetre-tray.exe" | find /i "kfenetre-tray.exe" >nul || (start "" /b "%CRAFTROOT%\bin\kfenetre-tray.exe" --watcher & ping -n 3 127.0.0.1 >nul & start "" /b "%CRAFTROOT%\bin\kfenetre-tray.exe")
+powershell -NoProfile -Command "if(-not (@(Get-CimInstance Win32_Process -Filter \"Name='kfenetre-tray.exe'\")|?{$_.CommandLine -match '--watcher'})){exit 1}" || (start "" /b "%CRAFTROOT%\bin\kfenetre-tray.exe" --watcher & ping -n 3 127.0.0.1 >nul)
+powershell -NoProfile -Command "if(-not (@(Get-CimInstance Win32_Process -Filter \"Name='kfenetre-tray.exe'\")|?{$_.CommandLine -notmatch '--watcher'})){exit 1}" || start "" /b "%CRAFTROOT%\bin\kfenetre-tray.exe"
 rem Unique log per run: child apps (Dolphin...) inherit the handle and would block a fixed file next time.
 if not exist "%LOCALAPPDATA%\kfenetre\logs" mkdir "%LOCALAPPDATA%\kfenetre\logs"
 set "STAMP=%RANDOM%%RANDOM%"

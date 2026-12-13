@@ -249,7 +249,12 @@ public:
     }
     ~TrayItem() override
     {
-        delete m_menu;
+        // KStatusNotifierItem may own/delete the menu itself: destroy it first, then the menu only if still alive.
+        delete m_item;
+        m_item = nullptr;
+        if (m_menu) {
+            delete m_menu;
+        }
     }
 
     HWND owner() const
@@ -336,7 +341,7 @@ private:
     UINT m_version = 0;
     QString m_tip;
     KStatusNotifierItem *m_item = nullptr;
-    QMenu *m_menu = nullptr;
+    QPointer<QMenu> m_menu;
 };
 
 // ---------------------------------------------------------------- Shell_TrayWnd host
@@ -469,7 +474,9 @@ private:
             break;
         }
         case 2: // NIM_DELETE
-            delete m_items.take(key);
+            if (TrayItem *gone = m_items.take(key)) {
+                gone->deleteLater(); // never destroy inside the WM_COPYDATA handler
+            }
             break;
         case 4: // NIM_SETVERSION
             if (TrayItem *item = m_items.value(key)) {
@@ -485,7 +492,7 @@ private:
     {
         for (auto it = m_items.begin(); it != m_items.end();) {
             if (!IsWindow(it.key().hwnd)) {
-                delete it.value();
+                it.value()->deleteLater();
                 it = m_items.erase(it);
             } else {
                 ++it;
