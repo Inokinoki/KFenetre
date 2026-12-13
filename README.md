@@ -22,7 +22,10 @@ The Plasma 6 desktop runs on Windows 11 from a Craft-built tree (`C:\CraftRoot`)
 
 Upstream changes live in [patches/upstream/](patches/upstream/) (0001-0013); Craft blueprint overlays in `craft/blueprints/`. See [docs/m1-port-log.md](docs/m1-port-log.md) for what was ported and why, [docs/known-issues.md](docs/known-issues.md), and [docs/architecture.md](docs/architecture.md) for module boundaries and milestones.
 
-## Running it (Windows, session of the logged-in user)
+## Building and running it (Windows)
+
+Full steps (Craft setup, blueprint overlays, patch order, helper processes): [docs/building.md](docs/building.md) (not yet replayed on a clean machine).
+
 
 ```bat
 tools\launch-plasmashell.cmd                 :: companion mode
