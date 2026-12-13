@@ -172,3 +172,5 @@ AppBar placement, global shortcuts daemon, tray applet.
   Defaults are written as inactive (`none,<default>`); first-run setup activates them (done by hand for now).
 - `tools/launch-plasmashell.cmd` starts the daemon before plasmashell.
 - Not done: Win-key-alone launcher binding, replacing Windows' own Win+<n> handling is implicit (our hook runs first).
+
+- `tools/first-run-config.ps1` applies the per-user config (icon theme, wallpaper, desktop folder, default global shortcuts) idempotently with a backup.
