@@ -1,0 +1,17 @@
+--- a/src/plasmaquick/popupplasmawindow.cpp	2026-12-13 12:50:12.889788100 +0100
++++ b/src/plasmaquick/popupplasmawindow.cpp	2026-12-13 12:50:12.935513500 +0100
+@@ -176,9 +176,14 @@
+     updateEffectivePopupDirection(parentAnchorRect.toRect(), relativePopupPosition);
+     updateSlideEffect(popupPosition);
+ 
++#ifdef Q_OS_WIN
++    // No compositor places popups for us on Windows: move the window ourselves.
++    q->setPosition(popupPosition.topLeft());
++#else
+     if (KWindowSystem::isPlatformWayland()) {
+         updatePosition(popupPosition.topLeft());
+     }
++#endif
+ 
+     updateBorders(popupPosition);
+ }

@@ -174,3 +174,7 @@ AppBar placement, global shortcuts daemon, tray applet.
 - Not done: Win-key-alone launcher binding, replacing Windows' own Win+<n> handling is implicit (our hook runs first).
 
 - `tools/first-run-config.ps1` applies the per-user config (icon theme, wallpaper, desktop folder, default global shortcuts) idempotently with a backup.
+
+## Launcher popup placement and application list
+- `PopupPlasmaWindow::updatePosition` only applied the computed popup rect on Wayland; on Windows popups opened centred on screen. Now `setPosition()` is applied under `Q_OS_WIN` (libplasma patch 0009). Verified: kickoff opens above the panel, left-aligned.
+- Kickoff's app list was empty: Qt's `ApplicationsLocation` on Windows is the Start Menu, so KService's `DefaultAppDirs` never saw our `.desktop` files. `tools/gen-start-menu-apps.ps1` converts Start Menu `.lnk` shortcuts to `.desktop` entries (+ extracted PNG icons) and writes `%LOCALAPPDATA%\menus\applications.menu` with an explicit `<AppDir>`. 70 entries generated; All Applications lists them with icons. Launching an entry from kickoff is not yet tested.
