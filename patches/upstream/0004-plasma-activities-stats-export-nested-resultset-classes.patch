@@ -1,0 +1,26 @@
+From: KFenetre
+Subject: [PATCH] plasma-activities-stats: export nested ResultSet classes (MSVC)
+
+MSVC does not export nested classes of a dllexport class; Result and
+const_iterator were unresolved when linking consumers on Windows.
+---
+--- a/src/resultset.h	2026-12-12 00:53:23.761374200 +0100
++++ b/src/resultset.h	2026-12-12 00:53:23.854078300 +0100
+@@ -46,7 +46,7 @@
+     /**
+      * Structure containing data of one of the results
+      */
+-    class Result
++    class PLASMAACTIVITIESSTATS_EXPORT Result
+     {
+     public:
+         Result();
+@@ -118,7 +118,7 @@
+      * TODO: Consider making this to be more than just forward iterator.
+      *       Maybe even a random-access one.
+      */
+-    class const_iterator
++    class PLASMAACTIVITIESSTATS_EXPORT const_iterator
+     {
+     public:
+         typedef std::random_access_iterator_tag iterator_category;

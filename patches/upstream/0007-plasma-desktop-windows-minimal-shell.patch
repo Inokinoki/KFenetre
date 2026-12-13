@@ -1,0 +1,271 @@
+From: KFenetre
+Subject: [PATCH] plasma-desktop 6.8.3: Windows port
+---
+diff -ruN --strip-trailing-cr a/.clang-format b/.clang-format
+--- a/.clang-format	1970-01-01 01:00:00.000000000 +0100
++++ b/.clang-format	2026-12-12 22:23:28.549355700 +0100
+@@ -0,0 +1,95 @@
++---
++# SPDX-FileCopyrightText: 2019 Christoph Cullmann <cullmann@kde.org>
++# SPDX-FileCopyrightText: 2019 Gernot Gebhard <gebhard@absint.com>
++#
++# SPDX-License-Identifier: MIT
++
++# This file got automatically created by ECM, do not edit
++# See https://clang.llvm.org/docs/ClangFormatStyleOptions.html for the config options
++# and https://community.kde.org/Policies/Frameworks_Coding_Style#Clang-format_automatic_code_formatting
++# for clang-format tips & tricks
++---
++Language: JavaScript
++DisableFormat: true
++---
++Language: Json
++DisableFormat: false
++IndentWidth: 4
++---
++
++# Style for C++
++Language: Cpp
++
++# base is WebKit coding style: https://webkit.org/code-style-guidelines/
++# below are only things set that diverge from this style!
++BasedOnStyle: WebKit
++
++# enforce C++11 (e.g. for std::vector<std::vector<lala>>
++Standard: Cpp11
++
++# 4 spaces indent
++TabWidth: 4
++
++# 2 * 80 wide lines
++ColumnLimit: 160
++
++# sort includes inside line separated groups
++SortIncludes: true
++
++# break before braces on function, namespace and class definitions.
++BreakBeforeBraces: Linux
++
++# CrlInstruction *a;
++PointerAlignment: Right
++
++# horizontally aligns arguments after an open bracket.
++AlignAfterOpenBracket: Align
++
++# don't move all parameters to new line
++AllowAllParametersOfDeclarationOnNextLine: false
++
++# no single line functions
++AllowShortFunctionsOnASingleLine: None
++
++# no single line enums
++AllowShortEnumsOnASingleLine: false
++
++# always break before you encounter multi line strings
++AlwaysBreakBeforeMultilineStrings: true
++
++# don't move arguments to own lines if they are not all on the same
++BinPackArguments: false
++
++# don't move parameters to own lines if they are not all on the same
++BinPackParameters: false
++
++# In case we have an if statement with multiple lines the operator should be at the beginning of the line
++# but we do not want to break assignments
++BreakBeforeBinaryOperators: NonAssignment
++
++# format C++11 braced lists like function calls
++Cpp11BracedListStyle: true
++
++# do not put a space before C++11 braced lists
++SpaceBeforeCpp11BracedList: false
++
++# remove empty lines
++KeepEmptyLinesAtTheStartOfBlocks: false
++
++# no namespace indentation to keep indent level low
++NamespaceIndentation: None
++
++# we use template< without space.
++SpaceAfterTemplateKeyword: false
++
++# Always break after template declaration
++AlwaysBreakTemplateDeclarations: true
++
++# macros for which the opening brace stays attached.
++ForEachMacros: [ foreach, Q_FOREACH, BOOST_FOREACH, forever, Q_FOREVER, QBENCHMARK, QBENCHMARK_ONCE , wl_resource_for_each, wl_resource_for_each_safe ]
++
++# keep lambda formatting multi-line if not empty
++AllowShortLambdasOnASingleLine: Empty
++
++# We do not want clang-format to put all arguments on a new line
++AllowAllArgumentsOnNextLine: false
+diff -ruN --strip-trailing-cr a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-11-10 08:28:26.000000000 +0100
++++ b/CMakeLists.txt	2026-12-12 22:23:36.431036400 +0100
+@@ -36,6 +36,36 @@
+ include(ECMQmlModule)
+ include(ECMConfiguredInstall)
+ 
++# --- KFenetre: Windows subset (shell package, containments, panel toolbox, core applets) ---
++if(WIN32)
++    set(BUILD_TESTING OFF)
++    set(QT_MIN_VERSION_WIN "6.11.0")
++    find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Quick QuickWidgets DBus Widgets Svg Concurrent Core5Compat ShaderTools Sql)
++    find_package(Qt6GuiPrivate ${QT_MIN_VERSION} REQUIRED NO_MODULE)
++    find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS Crash Config I18n KCMUtils KIO Notifications CoreAddons GuiAddons DBusAddons WidgetsAddons Package IconThemes XmlGui Svg GlobalAccel Service WindowSystem ItemModels)
++    find_package(Plasma5Support ${PROJECT_DEP_VERSION} REQUIRED)
++    find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
++    find_package(PlasmaQuick ${PROJECT_DEP_VERSION} REQUIRED)
++    find_package(PlasmaActivities ${PROJECT_DEP_VERSION} REQUIRED)
++    find_package(PlasmaActivitiesStats ${PROJECT_DEP_VERSION} REQUIRED)
++    find_package(LibKLookAndFeel ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++    find_package(LibKWorkspace ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++    find_package(LibNotificationManager ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++    find_package(LibTaskManager ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++    ecm_setup_version(${PROJECT_VERSION} VARIABLE_PREFIX PLASMA VERSION_HEADER plasma_version.h)
++    include_directories("${CMAKE_CURRENT_BINARY_DIR}")
++    add_definitions(-DQT_NO_CONTEXTLESS_CONNECT)
++    configure_file(config-workspace.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-workspace.h)
++    plasma_install_package(desktoppackage org.kde.plasma.desktop shells shell)
++    add_subdirectory(layout-templates)
++    add_subdirectory(containments)
++    add_subdirectory(toolboxes)
++    add_subdirectory(applets)
++    add_subdirectory(imports/activitymanager)
++    feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
++    return()
++endif()
++
+ option(BUILD_DOC "Whether to build the documentation" ON)
+ option(BUILD_KCM_TABLET "Build the Tablet KCM" ON)
+ 
+diff -ruN --strip-trailing-cr a/applets/CMakeLists.txt b/applets/CMakeLists.txt
+--- a/applets/CMakeLists.txt	2026-11-10 08:28:26.000000000 +0100
++++ b/applets/CMakeLists.txt	2026-12-12 22:24:45.105409600 +0100
+@@ -1,5 +1,12 @@
+ plasma_install_package(activitypager org.kde.plasma.activitypager)
+ 
++if(WIN32)
++    add_subdirectory(kicker)
++    add_subdirectory(kickoff)
++    add_subdirectory(taskmanager)
++    plasma_install_package(icontasks org.kde.plasma.icontasks)
++    return()
++endif()
+ add_subdirectory(kicker)
+ add_subdirectory(kickoff)
+ add_subdirectory(trash)
+diff -ruN --strip-trailing-cr a/applets/taskmanager/CMakeLists.txt b/applets/taskmanager/CMakeLists.txt
+--- a/applets/taskmanager/CMakeLists.txt	2026-11-10 08:28:26.000000000 +0100
++++ b/applets/taskmanager/CMakeLists.txt	2026-12-12 22:24:44.824510100 +0100
+@@ -55,7 +55,7 @@
+                       KF6::KIOFileWidgets # KFilePlacesModel
+                       KF6::Notifications # KNotificationJobUiDelegate
+                       KF6::XmlGui
+-                      KSysGuard::ProcessCore
++                      $<$<NOT:$<PLATFORM_ID:Windows>>:KSysGuard::ProcessCore>
+                       KF6::Service
+                       KF6::WindowSystem
+                       PW::LibNotificationManager)
+diff -ruN --strip-trailing-cr a/applets/taskmanager/backend.cpp b/applets/taskmanager/backend.cpp
+--- a/applets/taskmanager/backend.cpp	2026-11-10 08:28:26.000000000 +0100
++++ b/applets/taskmanager/backend.cpp	2026-12-12 22:24:44.822512600 +0100
+@@ -44,8 +44,10 @@
+ #include <PlasmaActivities/Stats/ResultSet>
+ #include <PlasmaActivities/Stats/Terms>
+ 
++#ifndef Q_OS_WIN
+ #include <processcore/process.h>
+ #include <processcore/processes.h>
++#endif
+ 
+ namespace KAStats = KActivities::Stats;
+ 
+@@ -543,6 +545,10 @@
+ 
+ qint64 Backend::parentPid(qint64 pid) const
+ {
++#ifdef Q_OS_WIN
++    Q_UNUSED(pid)
++    return -1; // cgroup-based parent lookup is Linux-only
++#else
+     KSysGuard::Processes procs;
+     procs.updateOrAddProcess(pid);
+ 
+@@ -566,6 +572,7 @@
+     }
+ 
+     return -1;
++#endif
+ }
+ 
+ void Backend::setupShortcuts()
+diff -ruN --strip-trailing-cr a/applets/taskmanager/backend.h b/applets/taskmanager/backend.h
+--- a/applets/taskmanager/backend.h	2026-11-10 08:28:26.000000000 +0100
++++ b/applets/taskmanager/backend.h	2026-12-12 22:24:44.688283500 +0100
+@@ -13,7 +13,9 @@
+ #include <QQuickItem>
+ #include <QRect>
+ 
++#ifndef Q_OS_WIN
+ #include <netwm.h>
++#endif
+ #include <qqmlregistration.h>
+ #include <qwindowdefs.h>
+ 
+diff -ruN --strip-trailing-cr a/containments/desktop/plugins/folder/CMakeLists.txt b/containments/desktop/plugins/folder/CMakeLists.txt
+--- a/containments/desktop/plugins/folder/CMakeLists.txt	2026-11-10 08:28:26.000000000 +0100
++++ b/containments/desktop/plugins/folder/CMakeLists.txt	2026-12-12 22:24:46.794617500 +0100
+@@ -28,6 +28,7 @@
+ 
+ target_link_libraries(folderplugin PUBLIC
+                       Qt::Core
++                      Qt::DBus
+                       Qt::Qml
+                       Qt::Quick
+                       Plasma::Activities
+diff -ruN --strip-trailing-cr a/containments/desktop/plugins/folder/foldermodel.cpp b/containments/desktop/plugins/folder/foldermodel.cpp
+--- a/containments/desktop/plugins/folder/foldermodel.cpp	2026-11-10 08:28:26.000000000 +0100
++++ b/containments/desktop/plugins/folder/foldermodel.cpp	2026-12-12 22:24:46.997737500 +0100
+@@ -87,7 +87,9 @@
+ #include <qqmlintegration.h>
+ #include <sys/stat.h>
+ #include <sys/types.h>
++#ifndef Q_OS_WIN
+ #include <unistd.h>
++#endif
+ 
+ using namespace std::chrono_literals;
+ 
+diff -ruN --strip-trailing-cr a/imports/activitymanager/switcherbackend.cpp b/imports/activitymanager/switcherbackend.cpp
+--- a/imports/activitymanager/switcherbackend.cpp	2026-11-10 08:28:26.000000000 +0100
++++ b/imports/activitymanager/switcherbackend.cpp	2026-12-12 22:23:28.652163100 +0100
+@@ -28,9 +28,13 @@
+ #include <KGlobalAccel>
+ #include <KIO/PreviewJob>
+ #include <KLocalizedString>
++#ifndef Q_OS_WIN
+ #include <KWindowInfo>
++#endif
+ #include <KWindowSystem>
++#ifndef Q_OS_WIN
+ #include <waylandtasksmodel.h>
++#endif
+ #include <windowtasksmodel.h>
+ 
+ static const char *s_action_name_next_activity = "next activity";
+@@ -392,9 +396,13 @@
+ 
+ bool SwitcherBackend::dragContainsWindows(QMimeData *mimeData) const
+ {
++#ifndef Q_OS_WIN
+     if (KWindowSystem::isPlatformWayland()) {
+         return TaskManager::WaylandTasksModel::winIdsFromMimeData(mimeData).count();
+     }
++#else
++    Q_UNUSED(mimeData)
++#endif
+     return false;
+ }
+ 

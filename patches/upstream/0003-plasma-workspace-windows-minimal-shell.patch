@@ -1,0 +1,2657 @@
+From: KFenetre
+Subject: [PATCH] plasma-workspace 6.8.3: Windows port
+---
+diff -ruN --strip-trailing-cr a/.clang-format b/.clang-format
+--- a/.clang-format	1970-01-01 01:00:00.000000000 +0100
++++ b/.clang-format	2026-12-12 22:26:19.512434300 +0100
+@@ -0,0 +1,95 @@
++---
++# SPDX-FileCopyrightText: 2019 Christoph Cullmann <cullmann@kde.org>
++# SPDX-FileCopyrightText: 2019 Gernot Gebhard <gebhard@absint.com>
++#
++# SPDX-License-Identifier: MIT
++
++# This file got automatically created by ECM, do not edit
++# See https://clang.llvm.org/docs/ClangFormatStyleOptions.html for the config options
++# and https://community.kde.org/Policies/Frameworks_Coding_Style#Clang-format_automatic_code_formatting
++# for clang-format tips & tricks
++---
++Language: JavaScript
++DisableFormat: true
++---
++Language: Json
++DisableFormat: false
++IndentWidth: 4
++---
++
++# Style for C++
++Language: Cpp
++
++# base is WebKit coding style: https://webkit.org/code-style-guidelines/
++# below are only things set that diverge from this style!
++BasedOnStyle: WebKit
++
++# enforce C++11 (e.g. for std::vector<std::vector<lala>>
++Standard: Cpp11
++
++# 4 spaces indent
++TabWidth: 4
++
++# 2 * 80 wide lines
++ColumnLimit: 160
++
++# sort includes inside line separated groups
++SortIncludes: true
++
++# break before braces on function, namespace and class definitions.
++BreakBeforeBraces: Linux
++
++# CrlInstruction *a;
++PointerAlignment: Right
++
++# horizontally aligns arguments after an open bracket.
++AlignAfterOpenBracket: Align
++
++# don't move all parameters to new line
++AllowAllParametersOfDeclarationOnNextLine: false
++
++# no single line functions
++AllowShortFunctionsOnASingleLine: None
++
++# no single line enums
++AllowShortEnumsOnASingleLine: false
++
++# always break before you encounter multi line strings
++AlwaysBreakBeforeMultilineStrings: true
++
++# don't move arguments to own lines if they are not all on the same
++BinPackArguments: false
++
++# don't move parameters to own lines if they are not all on the same
++BinPackParameters: false
++
++# In case we have an if statement with multiple lines the operator should be at the beginning of the line
++# but we do not want to break assignments
++BreakBeforeBinaryOperators: NonAssignment
++
++# format C++11 braced lists like function calls
++Cpp11BracedListStyle: true
++
++# do not put a space before C++11 braced lists
++SpaceBeforeCpp11BracedList: false
++
++# remove empty lines
++KeepEmptyLinesAtTheStartOfBlocks: false
++
++# no namespace indentation to keep indent level low
++NamespaceIndentation: None
++
++# we use template< without space.
++SpaceAfterTemplateKeyword: false
++
++# Always break after template declaration
++AlwaysBreakTemplateDeclarations: true
++
++# macros for which the opening brace stays attached.
++ForEachMacros: [ foreach, Q_FOREACH, BOOST_FOREACH, forever, Q_FOREVER, QBENCHMARK, QBENCHMARK_ONCE , wl_resource_for_each, wl_resource_for_each_safe ]
++
++# keep lambda formatting multi-line if not empty
++AllowShortLambdasOnASingleLine: Empty
++
++# We do not want clang-format to put all arguments on a new line
++AllowAllArgumentsOnNextLine: false
+diff -ruN --strip-trailing-cr a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/CMakeLists.txt	2026-12-12 22:26:19.495373100 +0100
+@@ -10,9 +10,14 @@
+ set(PROJECT_DEP_VERSION "6.8.0")
+ set(QT_MIN_VERSION "6.11.0")
+ set(KF6_MIN_VERSION "6.30.0")
+-option(WITH_X11_SESSION "Build and install X11 session (deprecated)" ON)
++if(WIN32 OR APPLE)
++    set(_pw_unix_default OFF)
++else()
++    set(_pw_unix_default ON)
++endif()
++option(WITH_X11_SESSION "Build and install X11 session (deprecated)" ${_pw_unix_default})
+ option(INSTALL_SDDM_WAYLAND_SESSION OFF)
+-option(WITH_X11 "Build with X11 support. Building without is experimental" ON)
++option(WITH_X11 "Build with X11 support. Building without is experimental" ${_pw_unix_default})
+ 
+ set(CMAKE_CXX_STANDARD 23)
+ set(CMAKE_CXX_STANDARD_REQUIRED ON)
+@@ -63,18 +68,32 @@
+                     ShaderTools Sql Svg Widgets)
+ 
+ find_package(Qt6GuiPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
+-find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
++if(NOT WIN32)
++    find_package(Qt6WaylandClientPrivate ${REQUIRED_QT_VERSION} REQUIRED NO_MODULE)
++endif()
+ 
+ find_package(QCoro6 REQUIRED COMPONENTS Core)
++if(WIN32)
++    # Auth, KDED and Runner are not available on Windows (yet)
++    find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
++                        Archive CoreAddons Crash DBusAddons Declarative GlobalAccel GuiAddons
++                        Holidays I18n IconThemes IdleTime ItemModels KCMUtils KIO NewStuff
++                        Notifications Package Parts Prison StatusNotifierItem
++                        Svg TextEditor TextWidgets Wallet ColorScheme
++                        OPTIONAL_COMPONENTS DocTools Auth KDED Runner)
++else()
+ find_package(KF6 ${KF6_MIN_VERSION} REQUIRED COMPONENTS
+                     Archive Auth CoreAddons Crash DBusAddons Declarative GlobalAccel GuiAddons
+                     Holidays I18n IconThemes IdleTime ItemModels KCMUtils KDED KIO NewStuff
+                     Notifications Package Parts Prison Runner StatusNotifierItem
+                     Svg TextEditor TextWidgets Wallet ColorScheme
+                     OPTIONAL_COMPONENTS DocTools)
++endif()
+ find_package(Plasma ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(PlasmaQuick ${PROJECT_DEP_VERSION} REQUIRED)
+-find_package(KWayland ${PROJECT_DEP_VERSION} REQUIRED)
++if(NOT WIN32)
++    find_package(KWayland ${PROJECT_DEP_VERSION} REQUIRED)
++endif()
+ find_package(PlasmaActivities ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(PlasmaActivitiesStats ${PROJECT_DEP_VERSION} REQUIRED)
+ find_package(KSysGuard ${PROJECT_DEP_VERSION} CONFIG)
+@@ -82,13 +101,17 @@
+     DESCRIPTION "Components to monitor the system"
+     TYPE REQUIRED
+ )
+-find_package(KF6Screen ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
+-find_package(LayerShellQt ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++if(NOT WIN32)
++    find_package(KF6Screen ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++    find_package(LayerShellQt ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++endif()
+ 
+ if (BUILD_TESTING)
+     include(ECMAddTests)
+     find_package(Qt6 ${QT_MIN_VERSION} CONFIG REQUIRED COMPONENTS Test QuickTest)
+-    find_package(Qt6 REQUIRED CONFIG COMPONENTS WaylandCompositor)
++    if(NOT WIN32)
++        find_package(Qt6 REQUIRED CONFIG COMPONENTS WaylandCompositor)
++    endif()
+ endif()
+ 
+ find_package(KF6Kirigami ${KF6_MIN_VERSION} CONFIG)
+@@ -130,8 +153,10 @@
+    TYPE REQUIRED)
+ pkg_check_modules(DBus dbus-1 REQUIRED IMPORTED_TARGET)
+ 
+-find_package(KWinDBusInterface CONFIG REQUIRED)
+-find_package(ScreenSaverDBusInterface CONFIG REQUIRED)
++if(NOT WIN32)
++    find_package(KWinDBusInterface CONFIG REQUIRED)
++    find_package(ScreenSaverDBusInterface CONFIG REQUIRED)
++endif()
+ 
+ # Used in kcm_autostart
+ pkg_check_modules(SYSTEMD "systemd")
+@@ -212,8 +237,12 @@
+ endif()
+ 
+ find_package(Qt6WaylandClient COMPONENTS Private)
+-find_package(PlasmaWaylandProtocols 1.23.0 REQUIRED)
+-find_package(Wayland REQUIRED COMPONENTS Client Server) # Server is used in autotests
++if(NOT WIN32)
++    find_package(PlasmaWaylandProtocols 1.23.0 REQUIRED)
++endif()
++if(NOT WIN32)
++    find_package(Wayland REQUIRED COMPONENTS Client Server) # Server is used in autotests
++endif()
+ 
+ if(FONTCONFIG_FOUND)
+   # kfontinst
+@@ -229,11 +258,13 @@
+     set(HAVE_APPSTREAMQT true)
+ endif()
+ 
+-find_package(UDev REQUIRED)
+-set_package_properties(UDev PROPERTIES
+-    PURPOSE "Allows to play notification sounds when (un)plugging devices"
+-    TYPE REQUIRED
+-)
++if(NOT WIN32)
++    find_package(UDev REQUIRED)
++    set_package_properties(UDev PROPERTIES
++        PURPOSE "Allows to play notification sounds when (un)plugging devices"
++        TYPE REQUIRED
++    )
++endif()
+ 
+ # Region & Language KCM
+ if(${CMAKE_SYSTEM_NAME} MATCHES "Linux")
+@@ -359,7 +390,9 @@
+ 
+ find_package(KNightTime ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
+ 
+-find_package(Union ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++if(NOT WIN32)
++    find_package(Union ${PROJECT_DEP_VERSION} CONFIG REQUIRED)
++endif()
+ 
+ # Clipboard applet
+ ecm_find_qmlmodule(org.kde.prison 1.0)
+@@ -382,6 +415,25 @@
+ configure_file(config-X11.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-X11.h)
+ configure_file(config-appstream.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-appstream.h )
+ configure_file(config-KDECI_BUILD.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-KDECI_BUILD.h )
++if(WIN32)
++    # KFenetre: minimal shell on Windows. Everything else is still Linux-only.
++    add_subdirectory(libkworkspace)
++    add_subdirectory(libklookandfeel)
++    add_subdirectory(libclock)
++    add_subdirectory(libtaskmanager)
++    add_subdirectory(libnotificationmanager)
++    add_subdirectory(components)
++    add_subdirectory(shell)
++    add_subdirectory(lookandfeel)
++    add_subdirectory(themes)
++    add_subdirectory(applets/digital-clock)
++    add_subdirectory(applets/kicker)
++    add_subdirectory(libkmpris)
++    add_subdirectory(wallpapers)
++    add_subdirectory(libdbusmenuqt)
++    add_subdirectory(applets/systemtray)
++    return()
++endif()
+ add_subdirectory(login-sessions)
+ add_subdirectory(lookandfeel)
+ 
+diff -ruN --strip-trailing-cr a/applets/digital-clock/plugin/CMakeLists.txt b/applets/digital-clock/plugin/CMakeLists.txt
+--- a/applets/digital-clock/plugin/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/applets/digital-clock/plugin/CMakeLists.txt	2026-12-12 22:28:44.835574600 +0100
+@@ -24,6 +24,7 @@
+     applicationintegration.h
+ )
+ 
++target_link_libraries(digitalclockplugin PRIVATE Qt::DBus)
+ target_link_libraries(digitalclockplugin
+     PRIVATE
+         Qt::Core
+diff -ruN --strip-trailing-cr a/applets/kicker/CMakeLists.txt b/applets/kicker/CMakeLists.txt
+--- a/applets/kicker/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/applets/kicker/CMakeLists.txt	2026-12-12 22:28:46.185178100 +0100
+@@ -57,6 +57,7 @@
+ 
+ target_link_libraries(kickerplugin PRIVATE
+                       Qt::Core
++                      Qt::DBus
+                       Qt::Qml
+                       Qt::Quick
+                       Plasma::Activities
+@@ -74,14 +75,16 @@
+                       KF6::Runner
+                       KF6::Service
+                       KF6::WindowSystem
+-                      Wayland::Client
++                      $<$<NOT:$<PLATFORM_ID:Windows>>:Wayland::Client>
+                       PW::KWorkspace)
+ 
++if(NOT WIN32)
+ qt_generate_wayland_protocol_client_sources(kickerplugin
+     PRIVATE_CODE
+     FILES
+         "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
+ )
++endif()
+ 
+ if (${HAVE_APPSTREAMQT})
+ target_link_libraries(kickerplugin PRIVATE AppStreamQt)
+diff -ruN --strip-trailing-cr a/applets/kicker/dashboardwindow.cpp b/applets/kicker/dashboardwindow.cpp
+--- a/applets/kicker/dashboardwindow.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/applets/kicker/dashboardwindow.cpp	2026-12-12 22:28:46.349219300 +0100
+@@ -12,10 +12,20 @@
+ 
+ #include <KWindowEffects>
+ #include <KWindowSystem>
++#ifndef Q_OS_WIN
+ #include <KX11Extras>
++#endif
+ 
+ #include <PlasmaQuick/PlasmaShellWaylandIntegration>
+ 
++#ifdef Q_OS_WIN
++static void forceActiveX11(WId) {}
++static void setStateX11(WId) {}
++#else
++static void forceActiveX11(WId id) { KX11Extras::forceActiveWindow(id); }
++static void setStateX11(WId id) { KX11Extras::setState(id, NET::SkipTaskbar | NET::SkipPager | NET::SkipSwitcher); }
++#endif
++
+ DashboardWindow::DashboardWindow(QQuickItem *parent)
+     : QQuickWindow(parent ? parent->window() : nullptr)
+     , m_mainItem(nullptr)
+@@ -118,7 +128,7 @@
+     } else {
+         showFullScreen();
+         if (KWindowSystem::isPlatformX11()) {
+-            KX11Extras::forceActiveWindow(winId());
++            forceActiveX11(winId());
+         }
+     }
+ }
+@@ -130,7 +140,7 @@
+ 
+         if (pSEvent->surfaceEventType() == QPlatformSurfaceEvent::SurfaceCreated) {
+             if (KWindowSystem::isPlatformX11()) {
+-                KX11Extras::setState(winId(), NET::SkipTaskbar | NET::SkipPager | NET::SkipSwitcher);
++                setStateX11(winId());
+             }
+         }
+     } else if (event->type() == QEvent::Show) {
+@@ -144,7 +154,7 @@
+             m_mainItem->setVisible(false);
+         }
+     } else if (event->type() == QEvent::FocusOut && KWindowSystem::isPlatformX11() && isVisible()) {
+-        KX11Extras::forceActiveWindow(winId());
++        forceActiveX11(winId());
+     }
+ 
+     return QQuickWindow::event(event);
+diff -ruN --strip-trailing-cr a/applets/kicker/kastatsfavoritesmodel.cpp b/applets/kicker/kastatsfavoritesmodel.cpp
+--- a/applets/kicker/kastatsfavoritesmodel.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/applets/kicker/kastatsfavoritesmodel.cpp	2026-12-12 22:28:46.691019800 +0100
+@@ -61,6 +61,18 @@
+     // clang-format on
+ }
+ 
++// MSVC rejects calling QAbstractItemModel's protected move API through the derived pointer from a nested class.
++struct ModelAccess : QAbstractItemModel {
++    static bool beginMove(QAbstractItemModel *m, int from, int last, int to)
++    {
++        return (m->*(&ModelAccess::beginMoveRows))(QModelIndex(), from, last, QModelIndex(), to);
++    }
++    static void endMove(QAbstractItemModel *m)
++    {
++        (m->*(&ModelAccess::endMoveRows))();
++    }
++};
++
+ class KAStatsFavoritesModel::Private : public QAbstractListModel
+ {
+ public:
+@@ -456,9 +468,9 @@
+ 
+         const int modelTo = to + (to > from ? 1 : 0);
+ 
+-        if (q->beginMoveRows(QModelIndex(), from, from, QModelIndex(), modelTo)) {
++        if (ModelAccess::beginMove(q, from, from, modelTo)) {
+             m_items.move(from, to);
+-            q->endMoveRows();
++            ModelAccess::endMove(q);
+ 
+             qCDebug(KICKER_DEBUG) << "Save ordering (from Private::move) -->";
+             saveOrdering();
+diff -ruN --strip-trailing-cr a/applets/kicker/windowsystem.cpp b/applets/kicker/windowsystem.cpp
+--- a/applets/kicker/windowsystem.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/applets/kicker/windowsystem.cpp	2026-12-12 22:28:46.956440100 +0100
+@@ -9,7 +9,9 @@
+ #include <QQuickItem>
+ 
+ #include <KWindowSystem>
++#ifndef Q_OS_WIN
+ #include <KX11Extras>
++#endif
+ 
+ WindowSystem::WindowSystem(QObject *parent)
+     : QObject(parent)
+@@ -32,7 +34,11 @@
+ {
+     if (item) {
+         if (auto window = item->window(); KWindowSystem::isPlatformX11() && window) {
++            
++#ifndef Q_OS_WIN
+             KX11Extras::forceActiveWindow(window->winId());
++#endif
++
+         }
+     }
+ }
+diff -ruN --strip-trailing-cr a/applets/systemtray/CMakeLists.txt b/applets/systemtray/CMakeLists.txt
+--- a/applets/systemtray/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/applets/systemtray/CMakeLists.txt	2026-12-12 22:28:43.492497900 +0100
+@@ -32,6 +32,9 @@
+                                             EXPORT PLASMAWORKSPACE
+                                         )
+ add_library(systemtray_static STATIC ${systemtray_SRCS})
++if(WIN32)
++    target_include_directories(systemtray_static PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/windows-shim)
++endif()
+ target_link_libraries(systemtray_static
+     PUBLIC
+         Qt::DBus
+diff -ruN --strip-trailing-cr a/applets/systemtray/statusnotifieritemsource.cpp b/applets/systemtray/statusnotifieritemsource.cpp
+--- a/applets/systemtray/statusnotifieritemsource.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/applets/systemtray/statusnotifieritemsource.cpp	2026-12-12 22:28:43.313392900 +0100
+@@ -33,7 +33,11 @@
+ #include <QSysInfo>
+ #include <QVariantMap>
+ 
++#ifdef Q_OS_WIN
++#include <winsock2.h>
++#else
+ #include <netinet/in.h>
++#endif
+ 
+ #include <dbusmenuimporter.h>
+ 
+diff -ruN --strip-trailing-cr a/applets/systemtray/windows-shim/KWaylandExtras b/applets/systemtray/windows-shim/KWaylandExtras
+--- a/applets/systemtray/windows-shim/KWaylandExtras	1970-01-01 01:00:00.000000000 +0100
++++ b/applets/systemtray/windows-shim/KWaylandExtras	2026-12-12 22:28:43.582322100 +0100
+@@ -0,0 +1,13 @@
++// KFenetre: Windows stand-in for KWaylandExtras (no xdg-activation on Windows); tokens are always empty.
++#pragma once
++#include <QFuture>
++#include <QString>
++#include <QWindow>
++class KWaylandExtras
++{
++public:
++    static QFuture<QString> xdgActivationToken(QWindow *, const QString &)
++    {
++        return QtFuture::makeReadyValueFuture(QString());
++    }
++};
+diff -ruN --strip-trailing-cr a/components/CMakeLists.txt b/components/CMakeLists.txt
+--- a/components/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/components/CMakeLists.txt	2026-12-12 22:27:15.399872500 +0100
+@@ -1,5 +1,18 @@
+ add_definitions(-DTRANSLATION_DOMAIN=\"plasmashellprivateplugin\")
+ 
++if(WIN32)
++    # KFenetre: only the pieces the minimal Windows shell needs so far.
++    add_subdirectory(containmentlayoutmanager)
++    set(KWIN_VIRTUALKEYBOARD_INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/keyboardlayout/org.kde.kwin.VirtualKeyboard.windows.xml)
++    add_subdirectory(keyboardlayout)
++    add_subdirectory(dbus)
++    add_subdirectory(shellprivate)
++    add_subdirectory(lookandfeelqml)
++    add_subdirectory(trianglemousefilter)
++    add_subdirectory(calendar)
++    return()
++endif()
++
+ add_subdirectory(containmentlayoutmanager)
+ add_subdirectory(dbus)
+ add_subdirectory(shellprivate)
+diff -ruN --strip-trailing-cr a/components/dbus/dbustype.h b/components/dbus/dbustype.h
+--- a/components/dbus/dbustype.h	2026-11-10 08:30:18.000000000 +0100
++++ b/components/dbus/dbustype.h	2026-12-12 22:27:15.922717200 +0100
+@@ -43,6 +43,7 @@
+         {                                                                                                                                                      \
+             return QVariant::fromValue(*this);                                                                                                                 \
+         }                                                                                                                                                      \
++        friend bool operator==(const CLASSNAME &a, const CLASSNAME &b) { return a.value == b.value; }                                                      \
+         STORETYPE value;                                                                                                                                       \
+         constexpr static const char *signature = DBUSSIGNATURE;                                                                                                \
+     };
+@@ -89,6 +90,7 @@
+     {
+         return value.variant().toString();
+     }
++    friend bool operator==(const VARIANT &a, const VARIANT &b) { return a.value.variant() == b.value.variant(); }
+     QDBusVariant value;
+     constexpr static const char *signature = "v";
+ };
+diff -ruN --strip-trailing-cr a/components/keyboardlayout/org.kde.kwin.VirtualKeyboard.windows.xml b/components/keyboardlayout/org.kde.kwin.VirtualKeyboard.windows.xml
+--- a/components/keyboardlayout/org.kde.kwin.VirtualKeyboard.windows.xml	1970-01-01 01:00:00.000000000 +0100
++++ b/components/keyboardlayout/org.kde.kwin.VirtualKeyboard.windows.xml	2026-12-12 22:27:18.766966100 +0100
+@@ -0,0 +1,22 @@
++<!DOCTYPE node PUBLIC "-//freedesktop//DTD D-BUS Object Introspection 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/introspect.dtd">
++<!-- KFenetre: minimal copy of KWin's VirtualKeyboard interface (KWin does not exist on Windows). -->
++<node>
++  <interface name="org.kde.kwin.VirtualKeyboard">
++    <property name="enabled" type="b" access="readwrite"/>
++    <property name="active" type="b" access="readwrite"/>
++    <property name="visible" type="b" access="read"/>
++    <property name="available" type="b" access="read"/>
++    <property name="activeClientSupportsTextInput" type="b" access="read"/>
++    <property name="mode" type="i" access="readwrite"/>
++    <method name="forceActivate"/>
++    <method name="willShowOnActive">
++      <arg type="b" direction="out"/>
++    </method>
++    <signal name="enabledChanged"/>
++    <signal name="activeChanged"/>
++    <signal name="visibleChanged"/>
++    <signal name="availableChanged"/>
++    <signal name="activeClientSupportsTextInputChanged"/>
++    <signal name="modeChanged"/>
++  </interface>
++</node>
+diff -ruN --strip-trailing-cr a/libclock/alignedtimer.cpp b/libclock/alignedtimer.cpp
+--- a/libclock/alignedtimer.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libclock/alignedtimer.cpp	2026-12-12 22:27:04.829726300 +0100
+@@ -5,12 +5,17 @@
+ 
+ #include "alignedtimer.h"
+ 
++#include <QDebug>
++#ifndef Q_OS_WIN
+ #include <fcntl.h>
+ #include <sys/timerfd.h>
+ #include <unistd.h>
+ 
+-#include <QDebug>
+ #include <QSocketNotifier>
++#else
++#include <QDateTime>
++#include <QTimer>
++#endif
+ 
+ #ifndef Q_OS_LINUX
+ #include <QDBusConnection>
+@@ -50,6 +55,35 @@
+     return timer;
+ }
+ 
++#ifdef Q_OS_WIN
++// Windows: no timerfd. A single-shot QTimer is re-armed to the next wall-clock boundary after each
++// timeout, which also recovers from system clock changes.
++AlignedTimer::AlignedTimer(std::chrono::seconds interval)
++    : m_interval(interval)
++{
++    m_timer = new QTimer(this);
++    m_timer->setSingleShot(true);
++    m_timer->setTimerType(Qt::PreciseTimer);
++    connect(m_timer, &QTimer::timeout, this, [this]() {
++        Q_EMIT timeout();
++        initTimer();
++    });
++    initTimer();
++}
++
++AlignedTimer::~AlignedTimer() = default;
++
++void AlignedTimer::initTimer()
++{
++    const qint64 intervalMs = qint64(m_interval.count()) * 1000;
++    const qint64 now = QDateTime::currentMSecsSinceEpoch();
++    qint64 wait = intervalMs - (now % intervalMs);
++    if (wait <= 0) {
++        wait = intervalMs;
++    }
++    m_timer->start(int(wait));
++}
++#else
+ AlignedTimer::AlignedTimer(std::chrono::seconds interval)
+     : m_interval(interval)
+ {
+@@ -88,3 +122,4 @@
+         return;
+     }
+ }
++#endif // Q_OS_WIN
+diff -ruN --strip-trailing-cr a/libclock/alignedtimer.h b/libclock/alignedtimer.h
+--- a/libclock/alignedtimer.h	2026-11-10 08:30:18.000000000 +0100
++++ b/libclock/alignedtimer.h	2026-12-12 22:27:04.903850100 +0100
+@@ -27,7 +27,7 @@
+ private:
+     void initTimer();
+     std::chrono::seconds m_interval;
+-#if defined(Q_OS_OPENBSD)
++#if defined(Q_OS_OPENBSD) || defined(Q_OS_WIN)
+      QTimer *m_timer = nullptr;
+ #else
+      int m_timerFd = -1;
+diff -ruN --strip-trailing-cr a/libkworkspace/CMakeLists.txt b/libkworkspace/CMakeLists.txt
+--- a/libkworkspace/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/libkworkspace/CMakeLists.txt	2026-12-12 22:26:26.034677200 +0100
+@@ -1,5 +1,15 @@
+ 
+ 
++if(WIN32)
++set(kworkspace_LIB_SRCS autostartscriptdesktopfile.cpp
++    autostartscriptdesktopfile.h
++    kworkspace.h
++    sessionmanagement.h
++    outputorderwatcher.h
++    windows/sessionmanagement_win.cpp
++    windows/outputorderwatcher_win.cpp
++   )
++else()
+ set(kworkspace_LIB_SRCS kdisplaymanager.cpp
+     sessionmanagement.cpp
+     sessionmanagementbackend.cpp
+@@ -14,13 +24,16 @@
+     outputorderwatcher.cpp
+     outputorderwatcher.h
+    )
++endif()
+ 
+ add_definitions(-DTRANSLATION_DOMAIN=\"libkworkspace\")
+ 
++if(NOT WIN32)
+ qt_add_dbus_interface(kworkspace_LIB_SRCS ${SCREENSAVER_DBUS_INTERFACE} screenlocker_interface )
+ qt_add_dbus_interface(kworkspace_LIB_SRCS ${plasma-workspace_SOURCE_DIR}/logout-greeter/org.kde.LogoutPrompt.xml logoutprompt_interface)
+ qt_add_dbus_interface(kworkspace_LIB_SRCS ${plasma-workspace_SOURCE_DIR}/startkde/plasma-session/org.kde.Startup.xml startup_interface)
+ qt_add_dbus_interface(kworkspace_LIB_SRCS ${plasma-workspace_SOURCE_DIR}/startkde/plasma-shutdown/org.kde.Shutdown.xml shutdown_interface)
++endif()
+ 
+ add_library(kworkspace ${kworkspace_LIB_SRCS})
+ ecm_add_qml_module(kworkspace
+@@ -47,7 +60,6 @@
+         Qt::Qml
+     PRIVATE
+         Qt::DBus
+-        Qt::WaylandClient
+         KF6::I18n
+         KF6::WindowSystem
+         KF6::Service
+@@ -57,6 +69,13 @@
+ 
+ configure_file(config-libkworkspace.h.cmake ${CMAKE_CURRENT_BINARY_DIR}/config-libkworkspace.h)
+ 
++if(NOT WIN32)
++    target_link_libraries(kworkspace PRIVATE Qt::WaylandClient)
++endif()
++if(WIN32)
++    target_link_libraries(kworkspace PRIVATE Qt::Gui)
++endif()
++
+ if(HAVE_X11)
+     target_link_libraries(kworkspace PRIVATE X11::Xau XCB::XCB XCB::RANDR)
+ endif()
+@@ -73,11 +92,13 @@
+     EXPORT PLASMAWORKSPACE
+ )
+ 
++if(NOT WIN32)
+ qt6_generate_wayland_protocol_client_sources(kworkspace
+     PRIVATE_CODE
+     FILES
+         ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-output-order-v1.xml
+ )
++endif()
+ 
+ install(TARGETS kworkspace EXPORT libkworkspaceLibraryTargets ${KDE_INSTALL_TARGETS_DEFAULT_ARGS} )
+ 
+@@ -107,6 +128,6 @@
+ 
+ ecm_finalize_qml_module(kworkspace)
+ 
+-if(BUILD_TESTING)
++if(BUILD_TESTING AND NOT WIN32)
+     add_subdirectory(tests)
+ endif()
+diff -ruN --strip-trailing-cr a/libkworkspace/windows/outputorderwatcher_win.cpp b/libkworkspace/windows/outputorderwatcher_win.cpp
+--- a/libkworkspace/windows/outputorderwatcher_win.cpp	1970-01-01 01:00:00.000000000 +0100
++++ b/libkworkspace/windows/outputorderwatcher_win.cpp	2026-12-12 22:26:26.069227500 +0100
+@@ -0,0 +1,66 @@
++/*
++    SPDX-FileCopyrightText: 2026 KFenetre contributors
++
++    SPDX-License-Identifier: LGPL-2.0-or-later
++*/
++
++// Windows backend for OutputOrderWatcher: the output order is QGuiApplication's screen list,
++// primary screen first (no Wayland kde-output-order protocol here).
++
++#include "outputorderwatcher.h"
++
++#include <QGuiApplication>
++#include <QScreen>
++
++class OutputOrderWatcherPrivate
++{
++public:
++    explicit OutputOrderWatcherPrivate(OutputOrderWatcher *q)
++        : q(q)
++    {
++        recompute();
++    }
++
++    void recompute()
++    {
++        QStringList order;
++        QScreen *primary = QGuiApplication::primaryScreen();
++        if (primary) {
++            order << primary->name();
++        }
++        const auto screens = QGuiApplication::screens();
++        for (QScreen *screen : screens) {
++            if (screen != primary) {
++                order << screen->name();
++            }
++        }
++        if (order != m_order) {
++            m_order = order;
++            Q_EMIT q->outputOrderChanged(m_order);
++        }
++    }
++
++    QStringList m_order;
++    OutputOrderWatcher *q;
++};
++
++OutputOrderWatcher::OutputOrderWatcher(QObject *parent)
++    : QObject(parent)
++    , d(std::make_unique<OutputOrderWatcherPrivate>(this))
++{
++    auto update = [this]() {
++        d->recompute();
++    };
++    connect(qGuiApp, &QGuiApplication::screenAdded, this, update);
++    connect(qGuiApp, &QGuiApplication::screenRemoved, this, update);
++    connect(qGuiApp, &QGuiApplication::primaryScreenChanged, this, update);
++    // Consumers (ScreenPool) connect after construction; announce the initial order once the event loop runs.
++    QMetaObject::invokeMethod(this, [this]() { Q_EMIT outputOrderChanged(d->m_order); }, Qt::QueuedConnection);
++}
++
++OutputOrderWatcher::~OutputOrderWatcher() = default;
++
++QStringList OutputOrderWatcher::outputOrder() const
++{
++    return d->m_order;
++}
+diff -ruN --strip-trailing-cr a/libkworkspace/windows/sessionmanagement_win.cpp b/libkworkspace/windows/sessionmanagement_win.cpp
+--- a/libkworkspace/windows/sessionmanagement_win.cpp	1970-01-01 01:00:00.000000000 +0100
++++ b/libkworkspace/windows/sessionmanagement_win.cpp	2026-12-12 22:26:26.051684600 +0100
+@@ -0,0 +1,151 @@
++/*
++    SPDX-FileCopyrightText: 2026 KFenetre contributors
++
++    SPDX-License-Identifier: LGPL-2.0-or-later
++*/
++
++// Windows backend for SessionManagement: Win32 calls instead of logind / ksmserver DBus.
++
++#include "sessionmanagement.h"
++
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#include <windows.h>
++
++namespace
++{
++bool enableShutdownPrivilege()
++{
++    HANDLE token = nullptr;
++    if (!OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES | TOKEN_QUERY, &token)) {
++        return false;
++    }
++    TOKEN_PRIVILEGES tp{};
++    tp.PrivilegeCount = 1;
++    tp.Privileges[0].Attributes = SE_PRIVILEGE_ENABLED;
++    const bool ok = LookupPrivilegeValueW(nullptr, SE_SHUTDOWN_NAME, &tp.Privileges[0].Luid)
++        && AdjustTokenPrivileges(token, FALSE, &tp, 0, nullptr, nullptr) && GetLastError() == ERROR_SUCCESS;
++    CloseHandle(token);
++    return ok;
++}
++
++void exitWindows(UINT flags)
++{
++    enableShutdownPrivilege();
++    ExitWindowsEx(flags, SHTDN_REASON_MAJOR_OTHER | SHTDN_REASON_FLAG_PLANNED);
++}
++} // namespace
++
++SessionManagement::SessionManagement(QObject *parent)
++    : QObject(parent)
++    , d(nullptr)
++{
++}
++
++SessionManagement::State SessionManagement::state() const
++{
++    return State::Ready;
++}
++
++bool SessionManagement::canShutdown() const
++{
++    return true;
++}
++
++bool SessionManagement::canReboot() const
++{
++    return true;
++}
++
++bool SessionManagement::canLogout() const
++{
++    return true;
++}
++
++bool SessionManagement::canSuspend() const
++{
++    return false; // TODO: SetSuspendState via powrprof
++}
++
++bool SessionManagement::canHybridSuspend() const
++{
++    return false;
++}
++
++bool SessionManagement::canHibernate() const
++{
++    return false;
++}
++
++bool SessionManagement::canSuspendThenHibernate() const
++{
++    return false;
++}
++
++bool SessionManagement::canSwitchUser() const
++{
++    return false;
++}
++
++bool SessionManagement::canLock() const
++{
++    return true;
++}
++
++bool SessionManagement::canSaveSession() const
++{
++    return false;
++}
++
++void SessionManagement::requestShutdown(ConfirmationMode)
++{
++    exitWindows(EWX_SHUTDOWN);
++}
++
++void SessionManagement::requestReboot(ConfirmationMode)
++{
++    exitWindows(EWX_REBOOT);
++}
++
++void SessionManagement::requestLogout(ConfirmationMode)
++{
++    exitWindows(EWX_LOGOFF);
++}
++
++void SessionManagement::requestLogoutPrompt()
++{
++    // TODO: show the Plasma logout prompt; until then log out directly.
++    exitWindows(EWX_LOGOFF);
++}
++
++void SessionManagement::suspend()
++{
++}
++
++void SessionManagement::hybridSuspend()
++{
++}
++
++void SessionManagement::hibernate()
++{
++}
++
++void SessionManagement::suspendThenHibernate()
++{
++}
++
++void SessionManagement::switchUser()
++{
++}
++
++void SessionManagement::lock()
++{
++    LockWorkStation();
++}
++
++void SessionManagement::saveSession()
++{
++}
++
++#include "moc_sessionmanagement.cpp"
+diff -ruN --strip-trailing-cr a/libnotificationmanager/CMakeLists.txt b/libnotificationmanager/CMakeLists.txt
+--- a/libnotificationmanager/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/CMakeLists.txt	2026-12-12 22:26:22.356837800 +0100
+@@ -1,5 +1,8 @@
+ add_definitions(-DTRANSLATION_DOMAIN=\"libnotificationmanager\")
+ 
++if(NOT WIN32)
++    target_link_libraries(notificationmanager PRIVATE KF6::Screen Canberra::Canberra)
++endif()
+ if (TARGET PkgConfig::Flatpak)
+     set(HAVE_FLATPAK ON)
+ else()
+@@ -100,9 +103,7 @@
+         KF6::KIOFileWidgets
+         Plasma::Plasma
+         PW::LibTaskManager
+-        KF6::Screen
+         KF6::Service
+-        Canberra::Canberra
+ )
+ if (TARGET PkgConfig::Flatpak)
+     target_link_libraries(notificationmanager PRIVATE PkgConfig::Flatpak)
+diff -ruN --strip-trailing-cr a/libnotificationmanager/abstractnotificationsmodel.cpp b/libnotificationmanager/abstractnotificationsmodel.cpp
+--- a/libnotificationmanager/abstractnotificationsmodel.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/abstractnotificationsmodel.cpp	2026-12-12 22:26:22.373363100 +0100
+@@ -20,7 +20,9 @@
+ #include <KIO/CommandLauncherJob>
+ #include <KLocalizedString>
+ #include <KShell>
++#ifndef Q_OS_WIN
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ #include <algorithm>
+@@ -601,9 +603,12 @@
+         job->start();
+     };
+ 
++#ifndef Q_OS_WIN
+     if (KWindowSystem::isPlatformWayland()) {
+         KWaylandExtras::xdgActivationToken(window(), systemSettings).then(job, startWithToken);
+-    } else {
++    } else
++#endif
++    {
+         startWithToken({});
+     }
+ }
+diff -ruN --strip-trailing-cr a/libnotificationmanager/mirroredscreenstracker.cpp b/libnotificationmanager/mirroredscreenstracker.cpp
+--- a/libnotificationmanager/mirroredscreenstracker.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/mirroredscreenstracker.cpp	2026-12-12 22:26:22.163555500 +0100
+@@ -6,6 +6,40 @@
+ 
+ #include "mirroredscreenstracker_p.h"
+ 
++#ifdef Q_OS_WIN
++// No KScreen on Windows: mirrored screens are never reported (no automatic do-not-disturb).
++namespace NotificationManager
++{
++MirroredScreensTracker::MirroredScreensTracker() = default;
++MirroredScreensTracker::~MirroredScreensTracker() = default;
++
++MirroredScreensTracker::Ptr MirroredScreensTracker::createTracker()
++{
++    static std::weak_ptr<MirroredScreensTracker> s_instance;
++    if (s_instance.expired()) {
++        auto ptr = std::shared_ptr<MirroredScreensTracker>(new MirroredScreensTracker());
++        s_instance = ptr;
++        return ptr;
++    }
++    return s_instance.lock();
++}
++
++bool MirroredScreensTracker::screensMirrored() const
++{
++    return false;
++}
++
++void MirroredScreensTracker::setScreensMirrored(bool)
++{
++}
++
++void MirroredScreensTracker::checkScreensMirrored()
++{
++}
++}
++#include "moc_mirroredscreenstracker_p.cpp"
++#else
++
+ #include <QGuiApplication>
+ #include <QRect>
+ #include <QScreen>
+@@ -78,3 +112,4 @@
+ }
+ 
+ #include "moc_mirroredscreenstracker_p.cpp"
++#endif // Q_OS_WIN
+diff -ruN --strip-trailing-cr a/libnotificationmanager/mirroredscreenstracker_p.h b/libnotificationmanager/mirroredscreenstracker_p.h
+--- a/libnotificationmanager/mirroredscreenstracker_p.h	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/mirroredscreenstracker_p.h	2026-12-12 22:26:23.127305200 +0100
+@@ -9,7 +9,9 @@
+ #include <QObject>
+ #include <memory>
+ 
++#ifndef Q_OS_WIN
+ #include <KScreen/Config>
++#endif
+ 
+ namespace NotificationManager
+ {
+diff -ruN --strip-trailing-cr a/libnotificationmanager/notifications.cpp b/libnotificationmanager/notifications.cpp
+--- a/libnotificationmanager/notifications.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/notifications.cpp	2026-12-12 22:26:22.524556500 +0100
+@@ -12,7 +12,9 @@
+ #include <QMetaEnum>
+ #include <QPointer>
+ 
++#ifndef Q_OS_WIN
+ #include <canberra.h>
++#endif
+ 
+ #include <KConfig>
+ #include <KConfigGroup>
+@@ -109,7 +111,9 @@
+     NotificationGroupingProxyModel *groupingModel = nullptr;
+     NotificationGroupCollapsingProxyModel *groupCollapsingModel = nullptr;
+     KDescendantsProxyModel *flattenModel = nullptr;
++#ifndef Q_OS_WIN
+     ca_context *canberraContext = nullptr;
++#endif
+     LimitedRowCountProxyModel *limiterModel = nullptr;
+ 
+     QPointer<KNotification> inhibitionSummaryNotification;
+@@ -1054,6 +1058,12 @@
+         return;
+     }
+ 
++#ifdef Q_OS_WIN
++    // TODO: notification sounds on Windows (e.g. via QSoundEffect / winmm)
++    Q_UNUSED(soundFilePath)
++    Q_UNUSED(desktopFile)
++    Q_UNUSED(appName)
++#else
+     if (!d->canberraContext) {
+         const int ret = ca_context_create(&d->canberraContext);
+         if (ret != CA_SUCCESS) {
+@@ -1100,6 +1110,8 @@
+                                        << "with canberra:" << ca_strerror(ret);
+         return;
+     }
++#endif
+ }
+ 
++
+ #include "moc_notifications.cpp"
+diff -ruN --strip-trailing-cr a/libnotificationmanager/portal_p.cpp b/libnotificationmanager/portal_p.cpp
+--- a/libnotificationmanager/portal_p.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/portal_p.cpp	2026-12-12 22:26:22.233658600 +0100
+@@ -17,8 +17,12 @@
+ 
+ #include <QDBusConnection>
+ 
++#ifndef Q_OS_WIN
+ #include <KStartupInfo>
++#endif
++#ifndef Q_OS_WIN
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ using namespace Qt::StringLiterals;
+@@ -129,6 +133,10 @@
+         }
+     };
+ 
++#ifdef Q_OS_WIN
++    Q_UNUSED(window)
++    activateWithPlatformData({});
++#else
+     if (KWindowSystem::isPlatformWayland()) {
+         KWaylandExtras::xdgActivationToken(window, appId).then(this, [activateWithPlatformData](const QString &token) {
+             activateWithPlatformData({
+@@ -142,6 +150,7 @@
+             {u"desktop-startup-id"_s, QString::fromUtf8(startupId.id())},
+         });
+     }
++#endif
+ }
+ 
+ void Portal::AddNotification(const QString &appId, const QString &portalNotificationId, const QVariantMap &props)
+diff -ruN --strip-trailing-cr a/libnotificationmanager/server.cpp b/libnotificationmanager/server.cpp
+--- a/libnotificationmanager/server.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/server.cpp	2026-12-12 22:26:22.249184200 +0100
+@@ -13,8 +13,12 @@
+ 
+ #include "debug.h"
+ 
++#ifndef Q_OS_WIN
+ #include <KStartupInfo>
++#endif
++#ifndef Q_OS_WIN
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ #include <QDebug>
+ 
+@@ -76,6 +80,16 @@
+                           Notifications::InvokeBehavior behavior,
+                           QWindow *window)
+ {
++#ifdef Q_OS_WIN
++    // No startup-notification / xdg-activation token on Windows.
++    Q_UNUSED(window)
++    Q_UNUSED(xdgActivationAppId)
++    Q_EMIT d->ActionInvoked(notificationId, actionName);
++    if (behavior & Notifications::Close) {
++        Q_EMIT d->CloseNotification(notificationId);
++    }
++    return;
++#else
+     if (KWindowSystem::isPlatformWayland()) {
+         auto tokenFuture = KWaylandExtras::xdgActivationToken(window, xdgActivationAppId);
+         tokenFuture.then(this, [this, actionName, notificationId, behavior](const QString &token) {
+@@ -86,16 +100,19 @@
+             }
+         });
+     } else {
++#ifndef Q_OS_WIN
+         KStartupInfoId startupId;
+         startupId.initId();
+ 
+         Q_EMIT d->ActivationToken(notificationId, QString::fromUtf8(startupId.id()));
++#endif
+ 
+         Q_EMIT d->ActionInvoked(notificationId, actionName);
+         if (behavior & Notifications::Close) {
+             Q_EMIT d->CloseNotification(notificationId);
+         }
+     }
++#endif
+ }
+ 
+ void Server::reply(const QString &dbusService, uint notificationId, const QString &text, Notifications::InvokeBehavior behavior)
+diff -ruN --strip-trailing-cr a/libnotificationmanager/server_p.cpp b/libnotificationmanager/server_p.cpp
+--- a/libnotificationmanager/server_p.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/server_p.cpp	2026-12-12 22:26:23.049457300 +0100
+@@ -308,7 +308,11 @@
+ {
+     qCDebug(NOTIFICATIONMANAGER) << "Received broadcast notification";
+ 
++#ifdef Q_OS_WIN
++    const qlonglong currentUserId = -1; // POSIX uids do not exist on Windows
++#else
+     const auto currentUserId = KUserId::currentEffectiveUserId().nativeId();
++#endif
+ 
+     // a QVariantList with ints arrives as QDBusArgument here, using a QStringList for simplicity
+     const QStringList &userIds = properties.value(QStringLiteral("uids")).toStringList();
+diff -ruN --strip-trailing-cr a/libnotificationmanager/utils.cpp b/libnotificationmanager/utils.cpp
+--- a/libnotificationmanager/utils.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libnotificationmanager/utils.cpp	2026-12-12 22:26:22.448914800 +0100
+@@ -85,11 +85,11 @@
+     if (environFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+         constexpr QByteArrayView bamfDesktopFileHint("BAMF_DESKTOP_FILE_HINT");
+ 
+-        const QByteArray environ = environFile.readAll();
++        const QByteArray environData = environFile.readAll();
+ #if (defined(__GNUC__) && __GNUC__ >= 12) || !defined(__GNUC__)
+-        for (const QByteArrayView line : QByteArrayView(environ) | std::views::split('\0')) {
++        for (const QByteArrayView line : QByteArrayView(environData) | std::views::split('\0')) {
+ #else
+-        for (const QByteArrayView line : environ.split('\0')) {
++        for (const QByteArrayView line : environData.split('\0')) {
+ #endif
+             const auto equalsIdx = line.indexOf('=');
+             if (equalsIdx == -1) {
+diff -ruN --strip-trailing-cr a/libtaskmanager/CMakeLists.txt b/libtaskmanager/CMakeLists.txt
+--- a/libtaskmanager/CMakeLists.txt	2026-11-10 08:30:18.000000000 +0100
++++ b/libtaskmanager/CMakeLists.txt	2026-12-12 22:26:26.230177300 +0100
+@@ -1,4 +1,4 @@
+-if(BUILD_TESTING)
++if(BUILD_TESTING AND NOT WIN32)
+    add_subdirectory(autotests)
+ endif()
+ 
+@@ -17,12 +17,18 @@
+     tasksmodel.cpp
+     tasktools.cpp
+     virtualdesktopinfo.cpp
+-    waylandstartuptasksmodel.cpp
+-    waylandtasksmodel.cpp
+     windowtasksmodel.cpp
+-    screencasting.cpp screencasting.h
+-    screencastingrequest.cpp screencastingrequest.h
+ )
++if(WIN32)
++    list(APPEND taskmanager_LIB_SRCS windows/windowstasksmodel.cpp)
++else()
++    list(APPEND taskmanager_LIB_SRCS
++        waylandstartuptasksmodel.cpp
++        waylandtasksmodel.cpp
++        screencasting.cpp screencasting.h
++        screencastingrequest.cpp screencastingrequest.h
++    )
++endif()
+ 
+ add_library(taskmanager ${taskmanager_LIB_SRCS})
+ add_library(PW::LibTaskManager ALIAS taskmanager)
+@@ -35,12 +41,14 @@
+ )
+ 
+ 
++if(NOT WIN32)
+ qt6_generate_wayland_protocol_client_sources(taskmanager
+     PRIVATE_CODE
+     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/org-kde-plasma-virtual-desktop.xml
+     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-window-management.xml
+     FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/zkde-screencast-unstable-v1.xml
+ )
++endif()
+ 
+ generate_export_header(taskmanager)
+ 
+@@ -60,7 +68,6 @@
+         Qt::Concurrent
+         Qt::DBus
+         Qt::GuiPrivate
+-        Qt::WaylandClient
+         Plasma::Activities
+         KF6::ConfigCore
+         KF6::I18n
+@@ -72,6 +79,12 @@
+         PW::KWorkspace
+ )
+ 
++if(NOT WIN32)
++    target_link_libraries(taskmanager PRIVATE Qt::WaylandClient)
++else()
++    target_link_libraries(taskmanager PRIVATE dwmapi user32)
++endif()
++
+ set_target_properties(taskmanager PROPERTIES
+                       VERSION ${PROJECT_VERSION}
+                       SOVERSION 6
+@@ -104,8 +117,6 @@
+     tasksmodel.h
+     tasktools.h
+     virtualdesktopinfo.h
+-    waylandstartuptasksmodel.h
+-    waylandtasksmodel.h
+     windowtasksmodel.h
+     ${CMAKE_CURRENT_BINARY_DIR}/taskmanager_export.h
+     DESTINATION ${KDE_INSTALL_INCLUDEDIR}/taskmanager COMPONENT Devel
+diff -ruN --strip-trailing-cr a/libtaskmanager/startuptasksmodel.cpp b/libtaskmanager/startuptasksmodel.cpp
+--- a/libtaskmanager/startuptasksmodel.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libtaskmanager/startuptasksmodel.cpp	2026-12-12 22:26:27.027313000 +0100
+@@ -9,7 +9,26 @@
+ 
+ #include <config-X11.h>
+ 
++#ifdef Q_OS_WIN
++// No startup notification on Windows yet: an always-empty source model.
++namespace TaskManager
++{
++class WindowsStartupTasksModel : public AbstractTasksModel
++{
++public:
++    QVariant data(const QModelIndex &, int = Qt::DisplayRole) const override
++    {
++        return {};
++    }
++    int rowCount(const QModelIndex & = QModelIndex()) const override
++    {
++        return 0;
++    }
++};
++}
++#else
+ #include "waylandstartuptasksmodel.h"
++#endif
+ 
+ #include <KWindowSystem>
+ 
+@@ -51,7 +70,11 @@
+ void StartupTasksModel::Private::initSourceTasksModel()
+ {
+     if (!sourceTasksModel) {
++#ifdef Q_OS_WIN
++        sourceTasksModel = new WindowsStartupTasksModel();
++#else
+         sourceTasksModel = new WaylandStartupTasksModel();
++#endif
+     }
+ 
+     q->setSourceModel(sourceTasksModel);
+diff -ruN --strip-trailing-cr a/libtaskmanager/tasktools.cpp b/libtaskmanager/tasktools.cpp
+--- a/libtaskmanager/tasktools.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libtaskmanager/tasktools.cpp	2026-12-12 22:26:26.100775700 +0100
+@@ -306,11 +306,11 @@
+     if (environFile.open(QIODevice::ReadOnly | QIODevice::Text)) {
+         constexpr QByteArrayView bamfDesktopFileHint{"BAMF_DESKTOP_FILE_HINT"};
+         constexpr QByteArrayView appDir{"APPDIR"};
+-        const QByteArray environ = environFile.readAll();
++        const QByteArray environData = environFile.readAll();
+ #if (defined(__GNUC__) && __GNUC__ >= 12) || !defined(__GNUC__)
+-        for (const QByteArrayView line : QByteArrayView(environ) | std::views::split('\0')) {
++        for (const QByteArrayView line : QByteArrayView(environData) | std::views::split('\0')) {
+ #else
+-        for (const QByteArrayView line : environ.split('\0')) {
++        for (const QByteArrayView line : environData.split('\0')) {
+ #endif
+             const auto equalsIdx = line.indexOf('=');
+             if (equalsIdx == -1) {
+diff -ruN --strip-trailing-cr a/libtaskmanager/virtualdesktopinfo.cpp b/libtaskmanager/virtualdesktopinfo.cpp
+--- a/libtaskmanager/virtualdesktopinfo.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libtaskmanager/virtualdesktopinfo.cpp	2026-12-12 22:26:26.375230800 +0100
+@@ -7,10 +7,12 @@
+ #include "virtualdesktopinfo.h"
+ #include "libtaskmanager_debug.h"
+ 
++#ifndef Q_OS_WIN
+ #include <KWindowSystem>
+ #include <KX11Extras>
+ 
+ #include <qwayland-org-kde-plasma-virtual-desktop.h>
++#endif
+ 
+ #include <QDBusConnection>
+ #include <QDBusMessage>
+@@ -18,9 +20,12 @@
+ #include <QDBusPendingReply>
+ #include <QGuiApplication>
+ #include <QScreen>
++#ifndef Q_OS_WIN
+ #include <QWaylandClientExtension>
++#endif
+ #include <algorithm>
+ 
++#ifndef Q_OS_WIN
+ namespace X11Info
+ {
+ [[nodiscard]] inline auto connection()
+@@ -28,6 +33,7 @@
+     return qGuiApp->nativeInterface<QNativeInterface::QX11Application>()->connection();
+ }
+ }
++#endif
+ 
+ namespace TaskManager
+ {
+@@ -114,6 +120,7 @@
+     Q_EMIT navigationWrappingAroundChanged();
+ }
+ 
++#ifndef Q_OS_WIN
+ class PlasmaVirtualDesktop : public QObject, public QtWayland::org_kde_plasma_virtual_desktop
+ {
+     Q_OBJECT
+@@ -463,13 +470,74 @@
+     virtualDesktopManagement->request_remove_virtual_desktop(virtualDesktops.at(position)->id);
+ }
+ 
++#endif // !Q_OS_WIN
++
++#ifdef Q_OS_WIN
++class Q_DECL_HIDDEN VirtualDesktopInfo::WindowsPrivate : public VirtualDesktopInfo::Private
++{
++    Q_OBJECT
++public:
++    // Until the private virtual desktop API is wired in (private-api module), Windows exposes one desktop.
++    void init() override
++    {
++    }
++    QVariant currentDesktop() const override
++    {
++        return m_id;
++    }
++    QVariant currentDesktopByScreenName(const QString &) const override
++    {
++        return m_id;
++    }
++    int numberOfDesktops() const override
++    {
++        return 1;
++    }
++    QVariantList desktopIds() const override
++    {
++        return {m_id};
++    }
++    QStringList desktopNames() const override
++    {
++        return {QStringLiteral("Desktop 1")};
++    }
++    quint32 position(const QVariant &) const override
++    {
++        return 0;
++    }
++    int desktopLayoutRows() const override
++    {
++        return 1;
++    }
++    void requestActivate(const QVariant &) override
++    {
++    }
++    void requestActivateOnScreen(const QVariant &, const QString &) override
++    {
++    }
++    void requestCreateDesktop(quint32) override
++    {
++    }
++    void requestRemoveDesktop(quint32) override
++    {
++    }
++
++private:
++    const QVariant m_id = QStringLiteral("windows-desktop-1");
++};
++#endif
++
+ VirtualDesktopInfo::Private *VirtualDesktopInfo::d = nullptr;
+ 
+ VirtualDesktopInfo::VirtualDesktopInfo(QObject *parent)
+     : QObject(parent)
+ {
+     if (!d) {
++#ifdef Q_OS_WIN
++        d = new VirtualDesktopInfo::WindowsPrivate;
++#else
+         d = new VirtualDesktopInfo::WaylandPrivate;
++#endif
+     } else {
+         ++d->refCount;
+     }
+diff -ruN --strip-trailing-cr a/libtaskmanager/virtualdesktopinfo.h b/libtaskmanager/virtualdesktopinfo.h
+--- a/libtaskmanager/virtualdesktopinfo.h	2026-11-10 08:30:18.000000000 +0100
++++ b/libtaskmanager/virtualdesktopinfo.h	2026-12-12 22:26:26.332138500 +0100
+@@ -161,6 +161,7 @@
+     class Private;
+     class XWindowPrivate;
+     class WaylandPrivate;
++    class WindowsPrivate;
+     static Private *d;
+ };
+ 
+diff -ruN --strip-trailing-cr a/libtaskmanager/windows/windowstasksmodel.cpp b/libtaskmanager/windows/windowstasksmodel.cpp
+--- a/libtaskmanager/windows/windowstasksmodel.cpp	1970-01-01 01:00:00.000000000 +0100
++++ b/libtaskmanager/windows/windowstasksmodel.cpp	2026-12-12 22:26:27.092408500 +0100
+@@ -0,0 +1,486 @@
++/*
++    SPDX-FileCopyrightText: 2026 KFenetre contributors
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#include "windowstasksmodel.h"
++
++#ifndef WIN32_LEAN_AND_MEAN
++#define WIN32_LEAN_AND_MEAN
++#endif
++#include <windows.h>
++
++#include <dwmapi.h>
++
++#include <QDateTime>
++#include <QFileInfo>
++#include <QGuiApplication>
++#include <QIcon>
++#include <QImage>
++#include <QPixmap>
++#include <QScreen>
++#include <QUrl>
++
++#include <algorithm>
++
++namespace
++{
++// HSHELL_* values (not all are in the public SDK headers)
++constexpr WPARAM kWindowCreated = 1;
++constexpr WPARAM kWindowDestroyed = 2;
++constexpr WPARAM kWindowActivated = 4;
++constexpr WPARAM kRedraw = 6;
++constexpr WPARAM kRudeAppActivated = 0x8004;
++constexpr WPARAM kFlash = 0x8006;
++
++const wchar_t kHookClass[] = L"KFenetreTasksShellHook";
++
++QIcon windowIcon(HWND hwnd)
++{
++    HICON hicon = nullptr;
++    DWORD_PTR r = 0;
++    for (WPARAM kind : {ICON_BIG, ICON_SMALL2, ICON_SMALL}) {
++        if (SendMessageTimeoutW(hwnd, WM_GETICON, kind, 0, SMTO_ABORTIFHUNG | SMTO_BLOCK, 50, &r) && r) {
++            hicon = reinterpret_cast<HICON>(r);
++            break;
++        }
++    }
++    if (!hicon) {
++        hicon = reinterpret_cast<HICON>(GetClassLongPtrW(hwnd, GCLP_HICON));
++    }
++    if (!hicon) {
++        hicon = reinterpret_cast<HICON>(GetClassLongPtrW(hwnd, GCLP_HICONSM));
++    }
++    if (!hicon) {
++        return {};
++    }
++    ICONINFO info{};
++    if (!GetIconInfo(hicon, &info)) {
++        return {};
++    }
++    BITMAP bm{};
++    GetObject(info.hbmColor ? info.hbmColor : info.hbmMask, sizeof(bm), &bm);
++    const int w = bm.bmWidth, h = bm.bmHeight;
++    QImage img;
++    if (info.hbmColor && w > 0 && h > 0) {
++        BITMAPINFO bi{};
++        bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
++        bi.bmiHeader.biWidth = w;
++        bi.bmiHeader.biHeight = -h;
++        bi.bmiHeader.biPlanes = 1;
++        bi.bmiHeader.biBitCount = 32;
++        bi.bmiHeader.biCompression = BI_RGB;
++        img = QImage(w, h, QImage::Format_ARGB32);
++        HDC dc = GetDC(nullptr);
++        GetDIBits(dc, info.hbmColor, 0, h, img.bits(), &bi, DIB_RGB_COLORS);
++        ReleaseDC(nullptr, dc);
++        // Icons without an alpha channel decode with alpha 0; make them opaque.
++        bool anyAlpha = false;
++        for (int y = 0; y < h && !anyAlpha; ++y) {
++            const QRgb *line = reinterpret_cast<const QRgb *>(img.constScanLine(y));
++            for (int x = 0; x < w; ++x) {
++                if (qAlpha(line[x])) {
++                    anyAlpha = true;
++                    break;
++                }
++            }
++        }
++        if (!anyAlpha) {
++            img = img.convertToFormat(QImage::Format_RGB32);
++        }
++    }
++    if (info.hbmColor) {
++        DeleteObject(info.hbmColor);
++    }
++    if (info.hbmMask) {
++        DeleteObject(info.hbmMask);
++    }
++    return img.isNull() ? QIcon() : QIcon(QPixmap::fromImage(img));
++}
++
++QString windowTitle(HWND hwnd)
++{
++    const int len = GetWindowTextLengthW(hwnd);
++    if (len <= 0) {
++        return {};
++    }
++    QString title(len + 1, QChar());
++    const int got = GetWindowTextW(hwnd, reinterpret_cast<wchar_t *>(title.data()), len + 1);
++    title.truncate(got);
++    return title;
++}
++
++QString processPath(DWORD pid)
++{
++    HANDLE process = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
++    if (!process) {
++        return {};
++    }
++    wchar_t buffer[MAX_PATH * 4];
++    DWORD size = static_cast<DWORD>(std::size(buffer));
++    QString path;
++    if (QueryFullProcessImageNameW(process, 0, buffer, &size)) {
++        path = QString::fromWCharArray(buffer, static_cast<int>(size));
++    }
++    CloseHandle(process);
++    return path;
++}
++
++bool isCloaked(HWND hwnd)
++{
++    BOOL cloaked = FALSE;
++    return SUCCEEDED(DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &cloaked, sizeof(cloaked))) && cloaked;
++}
++
++/// The usual "would the Windows taskbar list this window" filter.
++bool isTaskbarWindow(HWND hwnd)
++{
++    if (!IsWindow(hwnd) || !IsWindowVisible(hwnd) || isCloaked(hwnd)) {
++        return false;
++    }
++    const LONG_PTR ex = GetWindowLongPtrW(hwnd, GWL_EXSTYLE);
++    if (ex & WS_EX_NOACTIVATE) {
++        return false;
++    }
++    const bool appWindow = ex & WS_EX_APPWINDOW;
++    if ((ex & WS_EX_TOOLWINDOW) && !appWindow) {
++        return false;
++    }
++    if (GetWindow(hwnd, GW_OWNER) && !appWindow) {
++        return false;
++    }
++    return GetWindowTextLengthW(hwnd) > 0;
++}
++} // namespace
++
++namespace TaskManager
++{
++class WindowsTasksModel::Private
++{
++public:
++    explicit Private(WindowsTasksModel *q)
++        : q(q)
++    {
++    }
++
++    HWND hwndAt(const QModelIndex &index) const
++    {
++        if (!index.isValid() || index.row() >= windows.size()) {
++            return nullptr;
++        }
++        return windows.at(index.row());
++    }
++
++    int rowOf(HWND hwnd) const
++    {
++        const auto it = std::find(windows.cbegin(), windows.cend(), hwnd);
++        return it == windows.cend() ? -1 : int(it - windows.cbegin());
++    }
++
++    void add(HWND hwnd)
++    {
++        if (rowOf(hwnd) >= 0 || !isTaskbarWindow(hwnd)) {
++            return;
++        }
++        q->beginInsertRows(QModelIndex(), windows.size(), windows.size());
++        windows.append(hwnd);
++        q->endInsertRows();
++    }
++
++    void remove(HWND hwnd)
++    {
++        const int row = rowOf(hwnd);
++        if (row < 0) {
++            return;
++        }
++        q->beginRemoveRows(QModelIndex(), row, row);
++        windows.removeAt(row);
++        q->endRemoveRows();
++        flashing.removeAll(hwnd);
++        if (active == hwnd) {
++            active = nullptr;
++        }
++    }
++
++    void changed(HWND hwnd, const QList<int> &roles = {})
++    {
++        const int row = rowOf(hwnd);
++        if (row >= 0) {
++            Q_EMIT q->dataChanged(q->index(row), q->index(row), roles);
++        }
++    }
++
++    void setActive(HWND hwnd)
++    {
++        const HWND old = active;
++        active = hwnd;
++        lastActivated[hwnd] = QDateTime::currentDateTime();
++        if (old && old != hwnd) {
++            changed(old, {AbstractTasksModel::IsActive});
++        }
++        changed(hwnd, {AbstractTasksModel::IsActive, AbstractTasksModel::LastActivated});
++    }
++
++    void handleShellHook(WPARAM what, LPARAM lparam)
++    {
++        const HWND hwnd = reinterpret_cast<HWND>(lparam);
++        switch (what) {
++        case kWindowCreated:
++            add(hwnd);
++            break;
++        case kWindowDestroyed:
++            remove(hwnd);
++            break;
++        case kWindowActivated:
++        case kRudeAppActivated:
++            // The activated window may only now become eligible (e.g. late title).
++            add(hwnd);
++            setActive(hwnd);
++            flashing.removeAll(hwnd);
++            changed(hwnd, {AbstractTasksModel::IsDemandingAttention});
++            break;
++        case kRedraw:
++            if (rowOf(hwnd) < 0) {
++                add(hwnd);
++            }
++            changed(hwnd, {Qt::DisplayRole, AbstractTasksModel::IsMinimized, AbstractTasksModel::IsMaximized});
++            break;
++        case kFlash:
++            if (!flashing.contains(hwnd)) {
++                flashing.append(hwnd);
++            }
++            changed(hwnd, {AbstractTasksModel::IsDemandingAttention});
++            break;
++        default:
++            break;
++        }
++    }
++
++    static LRESULT CALLBACK hookProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
++    {
++        auto *self = reinterpret_cast<Private *>(GetWindowLongPtrW(hwnd, GWLP_USERDATA));
++        if (self && msg == self->shellHookMessage) {
++            self->handleShellHook(wp, lp);
++            return 0;
++        }
++        return DefWindowProcW(hwnd, msg, wp, lp);
++    }
++
++    void start()
++    {
++        WNDCLASSW wc{};
++        wc.lpfnWndProc = &Private::hookProc;
++        wc.hInstance = GetModuleHandleW(nullptr);
++        wc.lpszClassName = kHookClass;
++        RegisterClassW(&wc); // fails harmlessly if already registered
++
++        // Shell hooks need a real top-level window (not message-only); it is never shown.
++        hookWindow = CreateWindowExW(WS_EX_TOOLWINDOW, kHookClass, L"KFenetre shell hook", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, wc.hInstance, nullptr);
++        if (hookWindow) {
++            SetWindowLongPtrW(hookWindow, GWLP_USERDATA, reinterpret_cast<LONG_PTR>(this));
++            shellHookMessage = RegisterWindowMessageW(L"SHELLHOOK");
++            RegisterShellHookWindow(hookWindow);
++        }
++
++        EnumWindows(
++            [](HWND hwnd, LPARAM param) -> BOOL {
++                auto *self = reinterpret_cast<Private *>(param);
++                if (isTaskbarWindow(hwnd)) {
++                    self->windows.append(hwnd);
++                }
++                return TRUE;
++            },
++            reinterpret_cast<LPARAM>(this));
++        // EnumWindows is top-to-bottom z-order; keep it for StackingOrder
++        active = GetForegroundWindow();
++    }
++
++    void stop()
++    {
++        if (hookWindow) {
++            DeregisterShellHookWindow(hookWindow);
++            SetWindowLongPtrW(hookWindow, GWLP_USERDATA, 0);
++            DestroyWindow(hookWindow);
++            hookWindow = nullptr;
++        }
++    }
++
++    WindowsTasksModel *const q;
++    QList<HWND> windows;
++    QList<HWND> flashing;
++    QHash<HWND, QDateTime> lastActivated;
++    HWND hookWindow = nullptr;
++    HWND active = nullptr;
++    UINT shellHookMessage = 0;
++};
++
++WindowsTasksModel::WindowsTasksModel(QObject *parent)
++    : AbstractWindowTasksModel(parent)
++    , d(new Private(this))
++{
++    d->start();
++}
++
++WindowsTasksModel::~WindowsTasksModel()
++{
++    d->stop();
++}
++
++int WindowsTasksModel::rowCount(const QModelIndex &parent) const
++{
++    return parent.isValid() ? 0 : d->windows.size();
++}
++
++QModelIndex WindowsTasksModel::index(int row, int column, const QModelIndex &parent) const
++{
++    if (parent.isValid() || row < 0 || row >= d->windows.size() || column != 0) {
++        return {};
++    }
++    return createIndex(row, column, quintptr(d->windows.at(row)));
++}
++
++QVariant WindowsTasksModel::data(const QModelIndex &index, int role) const
++{
++    const HWND hwnd = d->hwndAt(index);
++    if (!hwnd) {
++        return {};
++    }
++
++    DWORD pid = 0;
++    GetWindowThreadProcessId(hwnd, &pid);
++
++    switch (role) {
++    case Qt::DisplayRole:
++        return windowTitle(hwnd);
++    case Qt::DecorationRole:
++        return windowIcon(hwnd);
++    case AppId:
++    case AppName: {
++        const QString path = processPath(pid);
++        return QFileInfo(path).completeBaseName().toLower();
++    }
++    case GenericName:
++        return QString();
++    case LauncherUrl:
++    case LauncherUrlWithoutIcon: {
++        const QString path = processPath(pid);
++        return path.isEmpty() ? QUrl() : QUrl::fromLocalFile(path);
++    }
++    case WinIdList:
++        return QVariantList{qulonglong(reinterpret_cast<quintptr>(hwnd))};
++    case MimeType:
++        return QStringLiteral("windows/winid");
++    case MimeData:
++        return QByteArray::number(qulonglong(reinterpret_cast<quintptr>(hwnd)));
++    case IsWindow:
++        return true;
++    case IsStartup:
++    case IsLauncher:
++    case HasLauncher:
++    case IsGroupParent:
++    case IsKeepBelow:
++    case IsFullScreen:
++    case IsFullScreenable:
++    case IsVirtualDesktopsChangeable:
++    case HasNoBorder:
++    case CanSetNoBorder:
++    case IsExcludedFromCapture:
++    case SkipTaskbar:
++    case SkipPager:
++    case IsHidden:
++        return false;
++    case ChildCount:
++        return 0;
++    case IsGroupable:
++    case IsClosable:
++    case IsMovable:
++    case IsResizable:
++    case IsMaximizable:
++    case IsMinimizable:
++    case IsOnAllVirtualDesktops:
++    case CanLaunchNewInstance:
++    case IsMapped:
++        return true;
++    case IsActive:
++        return hwnd == d->active;
++    case IsMaximized:
++        return bool(IsZoomed(hwnd));
++    case IsMinimized:
++        return bool(IsIconic(hwnd));
++    case IsKeepAbove:
++        return bool(GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST);
++    case VirtualDesktops:
++        return QVariantList();
++    case Geometry: {
++        RECT r;
++        return GetWindowRect(hwnd, &r) ? QRect(r.left, r.top, r.right - r.left, r.bottom - r.top) : QRect();
++    }
++    case ScreenGeometry: {
++        RECT r;
++        if (GetWindowRect(hwnd, &r)) {
++            const QPoint center((r.left + r.right) / 2, (r.top + r.bottom) / 2);
++            if (QScreen *screen = QGuiApplication::screenAt(center)) {
++                return screen->geometry();
++            }
++        }
++        return QRect();
++    }
++    case Activities:
++        return QStringList();
++    case IsDemandingAttention:
++        return d->flashing.contains(hwnd);
++    case AppPid:
++        return int(pid);
++    case StackingOrder:
++        return d->windows.size() - index.row();
++    case LastActivated:
++        return d->lastActivated.value(hwnd);
++    default:
++        return {};
++    }
++}
++
++void WindowsTasksModel::requestActivate(const QModelIndex &index)
++{
++    if (const HWND hwnd = d->hwndAt(index)) {
++        if (IsIconic(hwnd)) {
++            ShowWindow(hwnd, SW_RESTORE);
++        }
++        SetForegroundWindow(hwnd);
++    }
++}
++
++void WindowsTasksModel::requestClose(const QModelIndex &index)
++{
++    if (const HWND hwnd = d->hwndAt(index)) {
++        PostMessageW(hwnd, WM_CLOSE, 0, 0);
++    }
++}
++
++void WindowsTasksModel::requestToggleMinimized(const QModelIndex &index)
++{
++    if (const HWND hwnd = d->hwndAt(index)) {
++        ShowWindow(hwnd, IsIconic(hwnd) ? SW_RESTORE : SW_MINIMIZE);
++    }
++}
++
++void WindowsTasksModel::requestToggleMaximized(const QModelIndex &index)
++{
++    if (const HWND hwnd = d->hwndAt(index)) {
++        ShowWindow(hwnd, IsZoomed(hwnd) ? SW_RESTORE : SW_MAXIMIZE);
++    }
++}
++
++void WindowsTasksModel::requestToggleKeepAbove(const QModelIndex &index)
++{
++    if (const HWND hwnd = d->hwndAt(index)) {
++        const bool top = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) & WS_EX_TOPMOST;
++        SetWindowPos(hwnd, top ? HWND_NOTOPMOST : HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
++        d->changed(hwnd, {IsKeepAbove});
++    }
++}
++
++}
++
++#include "moc_windowstasksmodel.cpp"
+diff -ruN --strip-trailing-cr a/libtaskmanager/windows/windowstasksmodel.h b/libtaskmanager/windows/windowstasksmodel.h
+--- a/libtaskmanager/windows/windowstasksmodel.h	1970-01-01 01:00:00.000000000 +0100
++++ b/libtaskmanager/windows/windowstasksmodel.h	2026-12-12 22:26:27.073876400 +0100
+@@ -0,0 +1,47 @@
++/*
++    SPDX-FileCopyrightText: 2026 KFenetre contributors
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++#pragma once
++
++#include "abstractwindowtasksmodel.h"
++
++#include <memory>
++
++#include "taskmanager_export.h"
++
++namespace TaskManager
++{
++/**
++ * @short A tasks model sourced from top-level windows on Windows.
++ *
++ * Uses a shell hook window (RegisterShellHookWindow) for live updates and
++ * EnumWindows for the initial set. Only windows that would appear on the
++ * Windows taskbar are listed.
++ */
++class TASKMANAGER_EXPORT WindowsTasksModel : public AbstractWindowTasksModel
++{
++    Q_OBJECT
++
++public:
++    explicit WindowsTasksModel(QObject *parent = nullptr);
++    ~WindowsTasksModel() override;
++
++    QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override;
++    int rowCount(const QModelIndex &parent = QModelIndex()) const override;
++    QModelIndex index(int row, int column = 0, const QModelIndex &parent = QModelIndex()) const override;
++
++    void requestActivate(const QModelIndex &index) override;
++    void requestClose(const QModelIndex &index) override;
++    void requestToggleMinimized(const QModelIndex &index) override;
++    void requestToggleMaximized(const QModelIndex &index) override;
++    void requestToggleKeepAbove(const QModelIndex &index) override;
++
++private:
++    class Private;
++    const std::unique_ptr<Private> d;
++};
++
++}
+diff -ruN --strip-trailing-cr a/libtaskmanager/windowtasksmodel.cpp b/libtaskmanager/windowtasksmodel.cpp
+--- a/libtaskmanager/windowtasksmodel.cpp	2026-11-10 08:30:18.000000000 +0100
++++ b/libtaskmanager/windowtasksmodel.cpp	2026-12-12 22:26:26.423799600 +0100
+@@ -8,7 +8,11 @@
+ 
+ #include <config-X11.h>
+ 
++#ifdef Q_OS_WIN
++#include "windows/windowstasksmodel.h"
++#else
+ #include "waylandtasksmodel.h"
++#endif
+ 
+ #include <KWindowSystem>
+ 
+@@ -50,7 +54,11 @@
+ void WindowTasksModel::Private::initSourceTasksModel()
+ {
+     if (!sourceTasksModel) {
++#ifdef Q_OS_WIN
++        sourceTasksModel = new WindowsTasksModel();
++#else
+         sourceTasksModel = new WaylandTasksModel();
++#endif
+     }
+ 
+     q->setSourceModel(sourceTasksModel);
+diff -ruN --strip-trailing-cr a/shell/CMakeLists.txt b/shell/CMakeLists.txt
+--- a/shell/CMakeLists.txt	2026-11-10 08:30:19.000000000 +0100
++++ b/shell/CMakeLists.txt	2026-12-12 22:26:19.729632400 +0100
+@@ -90,20 +90,22 @@
+ 
+ target_link_libraries(plasmashell_osd PRIVATE
+     Plasma::PlasmaQuick
+-    Wayland::Client
+ )
++if(NOT WIN32)
++    target_link_libraries(plasmashell_osd PRIVATE Wayland::Client)
+ 
+-qt6_generate_wayland_protocol_client_sources(plasmashell
+-    PRIVATE_CODE
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml
+-)
+-
+-qt6_generate_wayland_protocol_client_sources(plasmashell_osd
+-    ${private_code_option}
+-    FILES
+-        ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml
+-)
++    qt6_generate_wayland_protocol_client_sources(plasmashell
++        PRIVATE_CODE
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/kde-screen-edge-v1.xml
++    )
++
++    qt6_generate_wayland_protocol_client_sources(plasmashell_osd
++        ${private_code_option}
++        FILES
++            ${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml
++    )
++endif()
+ 
+ target_sources(plasmashell PRIVATE ${plasma_shell_SRCS})
+ 
+@@ -127,18 +129,22 @@
+  KF6::WidgetsAddons
+  KF6::WindowSystem
+  KF6::XmlGui
+- LayerShellQt::Interface
+  Plasma::Activities
+- Plasma::KWaylandClient
+  Plasma::Plasma
+  Plasma::PlasmaQuick
+  PW::KWorkspace
+  Qt::GuiPrivate # qpa/qplatformwindow_p.h
+  Qt::Quick
+  Qt::DBus
+- Qt::WaylandClient
+- Wayland::Client
+ )
++if(WIN32)
++    # KFenetre: AppBar-backed stand-in for LayerShellQt::Window
++    target_include_directories(plasmashell PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/windows/layershell)
++    target_sources(plasmashell PRIVATE windows/layershell/LayerShellQt/window.h windows/layershell/LayerShellQt/zorder_win.cpp) # for AUTOMOC
++    target_link_libraries(plasmashell PRIVATE shell32 user32)
++else()
++    target_link_libraries(plasmashell PRIVATE LayerShellQt::Interface Plasma::KWaylandClient Qt::WaylandClient Wayland::Client)
++endif()
+ target_link_libraries(plasmashell PRIVATE KF6::ConfigQml)
+ if (TARGET KF6::UserFeedbackCore)
+     target_link_libraries(plasmashell PRIVATE KF6::UserFeedbackCore)
+@@ -173,9 +179,11 @@
+ install(FILES "${plasmashell_module_typeinfo}" DESTINATION ${KDE_INSTALL_QMLDIR}/${plasmashell_module_target_path})
+ 
+ add_subdirectory(packageplugins)
+-if(BUILD_TESTING)
++if(BUILD_TESTING AND NOT WIN32)
+    add_subdirectory(autotests)
+    add_subdirectory(tests)
+ endif()
+ 
+-add_subdirectory(kconf_update)
++if(NOT WIN32)
++    add_subdirectory(kconf_update)
++endif()
+diff -ruN --strip-trailing-cr a/shell/autohidescreenedge.cpp b/shell/autohidescreenedge.cpp
+--- a/shell/autohidescreenedge.cpp	2026-11-10 08:30:19.000000000 +0100
++++ b/shell/autohidescreenedge.cpp	2026-12-12 22:26:20.128751200 +0100
+@@ -10,16 +10,37 @@
+ #include "debug.h"
+ #include "panelview.h"
+ 
++#ifndef Q_OS_WIN
+ #include "qwayland-kde-screen-edge-v1.h"
++#endif
+ 
+ #include <KWindowSystem>
+ 
+ #include <QDebug>
+ #include <QWindow>
++#ifndef Q_OS_WIN
+ #include <QtWaylandClient/QWaylandClientExtension>
+ #include <QtWaylandClient/QtWaylandClientVersion>
+ #include <qpa/qplatformwindow_p.h>
++#endif
+ 
++#ifdef Q_OS_WIN
++// Auto-hide edge detection for panels is not available on Windows yet (AppBar auto-hide comes later).
++class NoopAutoHideScreenEdge : public AutoHideScreenEdge
++{
++public:
++    explicit NoopAutoHideScreenEdge(PanelView *view)
++        : AutoHideScreenEdge(view)
++    {
++    }
++    void activate() override
++    {
++    }
++    void deactivate() override
++    {
++    }
++};
++#else
+ class WaylandScreenEdgeManagerV1 : public QWaylandClientExtensionTemplate<WaylandScreenEdgeManagerV1>, public QtWayland::kde_screen_edge_manager_v1
+ {
+     Q_OBJECT
+@@ -170,6 +191,8 @@
+     m_edge.reset();
+ }
+ 
++#endif
++
+ AutoHideScreenEdge::AutoHideScreenEdge(PanelView *view)
+     : QObject(view)
+     , m_view(view)
+@@ -178,7 +201,11 @@
+ 
+ AutoHideScreenEdge *AutoHideScreenEdge::create(PanelView *view)
+ {
++#ifdef Q_OS_WIN
++    return new NoopAutoHideScreenEdge(view);
++#else
+     return new WaylandAutoHideScreenEdge(view);
++#endif
+ }
+ 
+ #include "autohidescreenedge.moc"
+diff -ruN --strip-trailing-cr a/shell/desktopview.cpp b/shell/desktopview.cpp
+--- a/shell/desktopview.cpp	2026-11-10 08:30:19.000000000 +0100
++++ b/shell/desktopview.cpp	2026-12-12 22:26:19.543606100 +0100
+@@ -22,8 +22,12 @@
+ #include <PlasmaQuick/AppletQuickItem>
+ 
+ #include <KAuthorized>
++#ifndef Q_OS_WIN
+ #include <KStartupInfo>
++#endif
++#ifndef Q_OS_WIN
+ #include <KWaylandExtras>
++#endif
+ #include <klocalizedstring.h>
+ #include <kwindowsystem.h>
+ #include <plasmaactivities/controller.h>
+@@ -387,11 +391,17 @@
+         if (!KAuthorized::authorize(QStringLiteral("run_command"))) {
+             return false;
+         }
++#ifdef Q_OS_WIN
++        if (false) {
++#else
+         if (KWindowSystem::isPlatformWayland()) {
++#endif
+             if (!m_krunnerFuture.isCanceled()) {
+                 m_krunnerFuture.cancel();
+             }
++#ifndef Q_OS_WIN
+             m_krunnerFuture = KWaylandExtras::xdgActivationToken(this, QString());
++#endif
+             m_krunnerFuture.then(this, [this](const QString &token) {
+                 auto message = QDBusMessage::createMethodCall(QStringLiteral("org.kde.krunner"),
+                                                               QStringLiteral("/org/kde/krunner"),
+diff -ruN --strip-trailing-cr a/shell/main.cpp b/shell/main.cpp
+--- a/shell/main.cpp	2026-11-10 08:30:19.000000000 +0100
++++ b/shell/main.cpp	2026-12-12 22:26:19.906082700 +0100
+@@ -15,6 +15,7 @@
+ #endif
+ 
+ #include <QApplication>
++#include <QIcon>
+ #include <QCommandLineParser>
+ #include <QDBusConnection>
+ #include <QDBusConnectionInterface>
+@@ -38,8 +39,10 @@
+ 
+ #if __has_include(<malloc.h>)
+ #include <malloc.h>
++#ifndef Q_OS_WIN
+ #include <unistd.h>
+ #endif
++#endif
+ 
+ #if __has_include(<malloc.h>) && defined(__GLIBC__)
+ static void setupMalloc()
+@@ -129,6 +132,12 @@
+     KCrash::initialize();
+ 
+     app.setQuitOnLastWindowClosed(false);
++#ifdef Q_OS_WIN
++    // No KDE QPA platform theme on Windows: select the breeze icon theme installed next to the binaries.
++    QIcon::setThemeSearchPaths(QIcon::themeSearchPaths() << QCoreApplication::applicationDirPath() + QStringLiteral("/data/icons"));
++    QIcon::setThemeName(QStringLiteral("breeze"));
++    QIcon::setFallbackThemeName(QStringLiteral("breeze"));
++#endif
+ 
+     bool replace = false;
+ 
+diff -ruN --strip-trailing-cr a/shell/panelconfigview.cpp b/shell/panelconfigview.cpp
+--- a/shell/panelconfigview.cpp	2026-11-10 08:30:19.000000000 +0100
++++ b/shell/panelconfigview.cpp	2026-12-12 22:26:20.814009300 +0100
+@@ -30,8 +30,10 @@
+ #include <PlasmaQuick/Dialog>
+ #include <PlasmaQuick/PlasmaQuick>
+ 
++#ifndef Q_OS_WIN
+ #include <KWayland/Client/plasmashell.h>
+ #include <KWayland/Client/surface.h>
++#endif
+ 
+ #include <chrono>
+ 
+diff -ruN --strip-trailing-cr a/shell/shellcorona.cpp b/shell/shellcorona.cpp
+--- a/shell/shellcorona.cpp	2026-11-10 08:30:19.000000000 +0100
++++ b/shell/shellcorona.cpp	2026-12-12 22:26:20.682929900 +0100
+@@ -43,10 +43,12 @@
+ #include <PlasmaActivities/Consumer>
+ #include <PlasmaActivities/Controller>
+ 
++#ifndef Q_OS_WIN
+ #include <KWayland/Client/connection_thread.h>
+ #include <KWayland/Client/plasmashell.h>
+ #include <KWayland/Client/plasmawindowmanagement.h>
+ #include <KWayland/Client/registry.h>
++#endif
+ #include <qassert.h>
+ 
+ #include "alternativeshelper.h"
+@@ -1354,9 +1356,11 @@
+ 
+ void ShellCorona::savePreviousWindow()
+ {
++#ifndef Q_OS_WIN
+     if (m_waylandWindowManagement && !m_previousPlasmaWindow) {
+         m_previousPlasmaWindow = m_waylandWindowManagement->activeWindow();
+     }
++#endif
+ }
+ 
+ void ShellCorona::restorePreviousWindow()
+@@ -1365,16 +1369,20 @@
+         return;
+     }
+ 
++#ifndef Q_OS_WIN
+     if (m_previousPlasmaWindow) {
+         m_previousPlasmaWindow->requestActivate();
+     }
++#endif
+ 
+     clearPreviousWindow();
+ }
+ 
+ void ShellCorona::clearPreviousWindow()
+ {
++#ifndef Q_OS_WIN
+     m_previousPlasmaWindow = nullptr;
++#endif
+ }
+ 
+ ///// SLOTS
+@@ -2892,6 +2900,10 @@
+ 
+ void ShellCorona::setupWaylandIntegration()
+ {
++#ifdef Q_OS_WIN
++    // No Wayland on Windows.
++    return;
++#else
+     using namespace KWayland::Client;
+     ConnectionThread *connection = ConnectionThread::fromApplication(this);
+     if (!connection) {
+@@ -2905,6 +2917,7 @@
+     registry->setup();
+     connection->roundtrip();
+     qApp->installEventFilter(new DismissPopupEventFilter(this));
++#endif
+ }
+ 
+ ScreenPool *ShellCorona::screenPool() const
+diff -ruN --strip-trailing-cr a/shell/shellcorona.h b/shell/shellcorona.h
+--- a/shell/shellcorona.h	2026-11-10 08:30:19.000000000 +0100
++++ b/shell/shellcorona.h	2026-12-12 22:26:20.868011600 +0100
+@@ -324,8 +324,10 @@
+     QTimer m_appConfigSyncTimer;
+ 
+     // For getting the active window on Wayland
++#ifndef Q_OS_WIN
+     KWayland::Client::PlasmaWindowManagement *m_waylandWindowManagement = nullptr;
+     QPointer<KWayland::Client::PlasmaWindow> m_previousPlasmaWindow;
++#endif
+     bool m_closingDown : 1;
+     bool m_screenReorderInProgress = false;
+     QString m_testModeLayout;
+diff -ruN --strip-trailing-cr a/shell/windows/layershell/LayerShellQt/Window b/shell/windows/layershell/LayerShellQt/Window
+--- a/shell/windows/layershell/LayerShellQt/Window	1970-01-01 01:00:00.000000000 +0100
++++ b/shell/windows/layershell/LayerShellQt/Window	2026-12-12 22:26:19.771630000 +0100
+@@ -0,0 +1 @@
++#include "window.h"
+diff -ruN --strip-trailing-cr a/shell/windows/layershell/LayerShellQt/window.h b/shell/windows/layershell/LayerShellQt/window.h
+--- a/shell/windows/layershell/LayerShellQt/window.h	1970-01-01 01:00:00.000000000 +0100
++++ b/shell/windows/layershell/LayerShellQt/window.h	2026-12-12 22:26:19.787649500 +0100
+@@ -0,0 +1,222 @@
++/*
++    SPDX-FileCopyrightText: 2026 KFenetre contributors
++
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++
++// Windows stand-in for LayerShellQt::Window (the Wayland layer-shell API plasmashell uses to
++// place panels and the desktop). It keeps the same API so plasmashell's panel placement code
++// compiles unchanged; the AppBar backend (SHAppBarMessage, ABM_NEW/ABM_SETPOS) applies it.
++
++#pragma once
++
++#include <QMargins>
++#include <QObject>
++#include <QPointer>
++#include <QScreen>
++#include <QSize>
++#include <QString>
++#include <QEvent>
++#include <QWindow>
++
++void kfenetreApplyLayerZOrder(quintptr winId, int layer);
++void kfenetreApplyAppBar(quintptr winId, int edge, int zonePx);
++
++namespace LayerShellQt
++{
++class Window : public QObject
++{
++    Q_OBJECT
++public:
++    enum Anchor {
++        AnchorNone = 0,
++        AnchorTop = 1,
++        AnchorBottom = 2,
++        AnchorLeft = 4,
++        AnchorRight = 8,
++    };
++    Q_DECLARE_FLAGS(Anchors, Anchor)
++    Q_FLAG(Anchors)
++
++    enum KeyboardInteractivity {
++        KeyboardInteractivityNone = 0,
++        KeyboardInteractivityExclusive,
++        KeyboardInteractivityOnDemand,
++    };
++    Q_ENUM(KeyboardInteractivity)
++
++    enum Layer {
++        LayerBackground = 0,
++        LayerBottom,
++        LayerTop,
++        LayerOverlay,
++    };
++    Q_ENUM(Layer)
++
++    /// Returns the Window helper for `window`, creating it on first use.
++    static Window *get(QWindow *window)
++    {
++        if (auto *existing = window->findChild<Window *>(QString(), Qt::FindDirectChildrenOnly)) {
++            return existing;
++        }
++        return new Window(window);
++    }
++
++    void setAnchors(Anchors anchors)
++    {
++        m_anchors = anchors;
++        Q_EMIT placementChanged();
++    }
++    Anchors anchors() const
++    {
++        return m_anchors;
++    }
++
++    void setExclusiveZone(int zone)
++    {
++        m_exclusiveZone = zone;
++        Q_EMIT placementChanged();
++    }
++    int exclusionZone() const
++    {
++        return m_exclusiveZone;
++    }
++
++    void setExclusiveEdge(Anchor edge)
++    {
++        m_exclusiveEdge = edge;
++        Q_EMIT placementChanged();
++    }
++    Anchor exclusiveEdge() const
++    {
++        return m_exclusiveEdge;
++    }
++
++    void setMargins(const QMargins &margins)
++    {
++        m_margins = margins;
++        Q_EMIT placementChanged();
++    }
++    QMargins margins() const
++    {
++        return m_margins;
++    }
++
++    void setDesiredSize(const QSize &size)
++    {
++        m_desiredSize = size;
++        Q_EMIT placementChanged();
++    }
++    QSize desiredSize() const
++    {
++        return m_desiredSize;
++    }
++
++    void setScreen(QScreen *screen)
++    {
++        m_screen = screen;
++        Q_EMIT placementChanged();
++    }
++    QScreen *screen() const
++    {
++        return m_screen;
++    }
++
++    void setScope(const QString &scope)
++    {
++        m_scope = scope;
++    }
++    QString scope() const
++    {
++        return m_scope;
++    }
++
++    void setLayer(Layer layer)
++    {
++        m_layer = layer;
++        applyZOrder();
++        Q_EMIT placementChanged();
++    }
++    Layer layer() const
++    {
++        return m_layer;
++    }
++
++    void setKeyboardInteractivity(KeyboardInteractivity interactivity)
++    {
++        m_keyboardInteractivity = interactivity;
++    }
++    KeyboardInteractivity keyboardInteractivity() const
++    {
++        return m_keyboardInteractivity;
++    }
++
++    void setCloseOnDismissed(bool close)
++    {
++        m_closeOnDismissed = close;
++    }
++    bool closeOnDismissed() const
++    {
++        return m_closeOnDismissed;
++    }
++
++    void setActivateOnShow(bool activate)
++    {
++        m_activateOnShow = activate;
++    }
++    bool activateOnShow() const
++    {
++        return m_activateOnShow;
++    }
++
++Q_SIGNALS:
++    /// Emitted whenever a placement-relevant property changes; the AppBar backend listens to this.
++    void placementChanged();
++
++private:
++    explicit Window(QWindow *window)
++        : QObject(window)
++        , m_window(window)
++    {
++        if (window) {
++            window->installEventFilter(this);
++        }
++    }
++
++    bool eventFilter(QObject *watched, QEvent *event) override
++    {
++        if (watched == m_window && (event->type() == QEvent::Show || event->type() == QEvent::Expose || event->type() == QEvent::WindowActivate)) {
++            applyZOrder();
++        }
++        return QObject::eventFilter(watched, event);
++    }
++
++    void applyZOrder()
++    {
++        if (m_window && m_window->isVisible()) {
++            kfenetreApplyLayerZOrder(static_cast<quintptr>(m_window->winId()), int(m_layer));
++            if (m_layer >= LayerTop) {
++                const qreal dpr = m_window->devicePixelRatio();
++                kfenetreApplyAppBar(static_cast<quintptr>(m_window->winId()), int(m_exclusiveEdge), int(m_exclusiveZone * dpr));
++            }
++        }
++    }
++
++    QPointer<QWindow> m_window;
++
++    Anchors m_anchors;
++    int m_exclusiveZone = 0;
++    Anchor m_exclusiveEdge = AnchorNone;
++    QMargins m_margins;
++    QSize m_desiredSize;
++    QPointer<QScreen> m_screen;
++    QString m_scope;
++    Layer m_layer = LayerTop;
++    KeyboardInteractivity m_keyboardInteractivity = KeyboardInteractivityNone;
++    bool m_closeOnDismissed = true;
++    bool m_activateOnShow = true;
++};
++
++Q_DECLARE_OPERATORS_FOR_FLAGS(Window::Anchors)
++
++} // namespace LayerShellQt
+diff -ruN --strip-trailing-cr a/shell/windows/layershell/LayerShellQt/zorder_win.cpp b/shell/windows/layershell/LayerShellQt/zorder_win.cpp
+--- a/shell/windows/layershell/LayerShellQt/zorder_win.cpp	1970-01-01 01:00:00.000000000 +0100
++++ b/shell/windows/layershell/LayerShellQt/zorder_win.cpp	2026-12-12 22:26:19.760626400 +0100
+@@ -0,0 +1,71 @@
++/*
++    SPDX-FileCopyrightText: 2026 KFenetre contributors
++    SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++*/
++#include <QtGlobal>
++#include <windows.h>
++#include <shellapi.h>
++
++// Maps a layer-shell layer onto Win32 z-order. Background/Bottom sit below every normal window
++// (so the Plasma desktop never covers other apps, Explorer's taskbar stays usable); Top/Overlay are topmost.
++void kfenetreApplyLayerZOrder(quintptr winId, int layer)
++{
++    HWND hwnd = reinterpret_cast<HWND>(winId);
++    if (!hwnd) {
++        return;
++    }
++    LONG_PTR ex = GetWindowLongPtr(hwnd, GWL_EXSTYLE);
++    HWND after = HWND_TOPMOST;
++    if (layer <= 1) { // Background, Bottom
++        ex |= WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE;
++        after = HWND_BOTTOM;
++    } else {
++        ex |= WS_EX_TOOLWINDOW; // keep panels out of Alt-Tab / taskbar
++    }
++    SetWindowLongPtr(hwnd, GWL_EXSTYLE, ex);
++    SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
++}
++
++// Reserves screen space for a panel with the shell AppBar API so maximized windows stop at the panel.
++// edge: 1=top 2=bottom 4=left 8=right (LayerShellQt anchor bits); zonePx: exclusive thickness in pixels (0 = release).
++void kfenetreApplyAppBar(quintptr winId, int edge, int zonePx)
++{
++    static const UINT callback = RegisterWindowMessageW(L"KFenetreAppBarCallback");
++    HWND hwnd = reinterpret_cast<HWND>(winId);
++    if (!hwnd) {
++        return;
++    }
++    APPBARDATA abd{};
++    abd.cbSize = sizeof(abd);
++    abd.hWnd = hwnd;
++    abd.uCallbackMessage = callback;
++    if (zonePx <= 0 || !(edge == 1 || edge == 2 || edge == 4 || edge == 8)) {
++        SHAppBarMessage(ABM_REMOVE, &abd);
++        return;
++    }
++    RECT win{};
++    GetWindowRect(hwnd, &win);
++    HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
++    MONITORINFO mi{sizeof(mi)};
++    GetMonitorInfoW(mon, &mi);
++    RECT rc = mi.rcMonitor;
++    abd.uEdge = edge == 1 ? ABE_TOP : edge == 2 ? ABE_BOTTOM : edge == 4 ? ABE_LEFT : ABE_RIGHT;
++    SHAppBarMessage(ABM_NEW, &abd);
++    abd.rc = rc;
++    SHAppBarMessage(ABM_QUERYPOS, &abd);
++    switch (abd.uEdge) {
++    case ABE_TOP:
++        abd.rc.bottom = abd.rc.top + zonePx;
++        break;
++    case ABE_BOTTOM:
++        abd.rc.top = abd.rc.bottom - zonePx;
++        break;
++    case ABE_LEFT:
++        abd.rc.right = abd.rc.left + zonePx;
++        break;
++    default:
++        abd.rc.left = abd.rc.right - zonePx;
++        break;
++    }
++    SHAppBarMessage(ABM_SETPOS, &abd);
++}
+diff -ruN --strip-trailing-cr a/wallpapers/image/CMakeLists.txt b/wallpapers/image/CMakeLists.txt
+--- a/wallpapers/image/CMakeLists.txt	2026-11-10 08:30:19.000000000 +0100
++++ b/wallpapers/image/CMakeLists.txt	2026-12-12 22:27:01.594381900 +0100
+@@ -11,7 +11,9 @@
+ )
+ 
+ add_subdirectory(plugin)
+-add_subdirectory(wallpaperfileitemactionplugin)
++if(NOT WIN32)
++    add_subdirectory(wallpaperfileitemactionplugin)
++endif()
+ 
+ install(TARGETS plasma-apply-wallpaperimage DESTINATION ${KDE_INSTALL_BINDIR})
+ 
+diff -ruN --strip-trailing-cr a/wallpapers/image/plugin/CMakeLists.txt b/wallpapers/image/plugin/CMakeLists.txt
+--- a/wallpapers/image/plugin/CMakeLists.txt	2026-11-10 08:30:19.000000000 +0100
++++ b/wallpapers/image/plugin/CMakeLists.txt	2026-12-12 22:26:29.095831600 +0100
+@@ -74,6 +74,6 @@
+ 
+ ecm_finalize_qml_module(plasma_wallpaper_image)
+ 
+-if(BUILD_TESTING)
++if(BUILD_TESTING AND NOT WIN32)
+    add_subdirectory(autotests)
+ endif()
+Binary files a/wallpapers/image/plugin/autotests/testdata/default/.BUG460287/BUG461940-1.webp and b/wallpapers/image/plugin/autotests/testdata/default/.BUG460287/BUG461940-1.webp differ
+Binary files a/wallpapers/image/plugin/autotests/testdata/default/BUG461940-2.webp and b/wallpapers/image/plugin/autotests/testdata/default/BUG461940-2.webp differ
+Binary files a/wallpapers/image/plugin/autotests/testdata/default/symlinkshouldnotbefoundbythefinder.jpg and b/wallpapers/image/plugin/autotests/testdata/default/symlinkshouldnotbefoundbythefinder.jpg differ

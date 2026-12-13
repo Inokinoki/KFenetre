@@ -1,0 +1,242 @@
+From: KFenetre
+Subject: [PATCH] kactivitymanagerd 6.8.3: Windows port
+---
+diff -ruN --strip-trailing-cr a/.clang-format b/.clang-format
+--- a/.clang-format	1970-01-01 01:00:00.000000000 +0100
++++ b/.clang-format	2026-12-12 01:15:37.901948900 +0100
+@@ -0,0 +1,95 @@
++---
++# SPDX-FileCopyrightText: 2019 Christoph Cullmann <cullmann@kde.org>
++# SPDX-FileCopyrightText: 2019 Gernot Gebhard <gebhard@absint.com>
++#
++# SPDX-License-Identifier: MIT
++
++# This file got automatically created by ECM, do not edit
++# See https://clang.llvm.org/docs/ClangFormatStyleOptions.html for the config options
++# and https://community.kde.org/Policies/Frameworks_Coding_Style#Clang-format_automatic_code_formatting
++# for clang-format tips & tricks
++---
++Language: JavaScript
++DisableFormat: true
++---
++Language: Json
++DisableFormat: false
++IndentWidth: 4
++---
++
++# Style for C++
++Language: Cpp
++
++# base is WebKit coding style: https://webkit.org/code-style-guidelines/
++# below are only things set that diverge from this style!
++BasedOnStyle: WebKit
++
++# enforce C++11 (e.g. for std::vector<std::vector<lala>>
++Standard: Cpp11
++
++# 4 spaces indent
++TabWidth: 4
++
++# 2 * 80 wide lines
++ColumnLimit: 160
++
++# sort includes inside line separated groups
++SortIncludes: true
++
++# break before braces on function, namespace and class definitions.
++BreakBeforeBraces: Linux
++
++# CrlInstruction *a;
++PointerAlignment: Right
++
++# horizontally aligns arguments after an open bracket.
++AlignAfterOpenBracket: Align
++
++# don't move all parameters to new line
++AllowAllParametersOfDeclarationOnNextLine: false
++
++# no single line functions
++AllowShortFunctionsOnASingleLine: None
++
++# no single line enums
++AllowShortEnumsOnASingleLine: false
++
++# always break before you encounter multi line strings
++AlwaysBreakBeforeMultilineStrings: true
++
++# don't move arguments to own lines if they are not all on the same
++BinPackArguments: false
++
++# don't move parameters to own lines if they are not all on the same
++BinPackParameters: false
++
++# In case we have an if statement with multiple lines the operator should be at the beginning of the line
++# but we do not want to break assignments
++BreakBeforeBinaryOperators: NonAssignment
++
++# format C++11 braced lists like function calls
++Cpp11BracedListStyle: true
++
++# do not put a space before C++11 braced lists
++SpaceBeforeCpp11BracedList: false
++
++# remove empty lines
++KeepEmptyLinesAtTheStartOfBlocks: false
++
++# no namespace indentation to keep indent level low
++NamespaceIndentation: None
++
++# we use template< without space.
++SpaceAfterTemplateKeyword: false
++
++# Always break after template declaration
++AlwaysBreakTemplateDeclarations: true
++
++# macros for which the opening brace stays attached.
++ForEachMacros: [ foreach, Q_FOREACH, BOOST_FOREACH, forever, Q_FOREVER, QBENCHMARK, QBENCHMARK_ONCE , wl_resource_for_each, wl_resource_for_each_safe ]
++
++# keep lambda formatting multi-line if not empty
++AllowShortLambdasOnASingleLine: Empty
++
++# We do not want clang-format to put all arguments on a new line
++AllowAllArgumentsOnNextLine: false
+diff -ruN --strip-trailing-cr a/.vim-template:cpp b/.vim-template:cpp
+--- a/.vim-template:cpp	2026-11-10 08:24:57.000000000 +0100
++++ b/.vim-template:cpp	1970-01-01 01:00:00.000000000 +0100
+@@ -1,14 +0,0 @@
+-/*
+- *   SPDX-FileCopyrightText: %YEAR% %USER% <%MAIL%>
+- *
+- *   SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+- */
+-
+-#include "%FILE%.h"
+-
+-namespace KActivities {
+-
+-%HERE%
+-
+-} // namespace KActivities
+-
+diff -ruN --strip-trailing-cr a/.vim-template:h b/.vim-template:h
+--- a/.vim-template:h	2026-11-10 08:24:57.000000000 +0100
++++ b/.vim-template:h	1970-01-01 01:00:00.000000000 +0100
+@@ -1,18 +0,0 @@
+-/*
+- *   SPDX-FileCopyrightText: %YEAR% %USER% <%MAIL%>
+- *
+- *   SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+- */
+- */
+-
+-#ifndef KACTIVITIES_STATS_%GUARD%
+-#define KACTIVITIES_STATS_%GUARD%
+-
+-namespace KActivities {
+-
+-%HERE%
+-
+-} // namespace KActivities
+-
+-#endif // KACTIVITIES_STATS_%GUARD%
+-
+diff -ruN --strip-trailing-cr a/.vim-template_cpp b/.vim-template_cpp
+--- a/.vim-template_cpp	1970-01-01 01:00:00.000000000 +0100
++++ b/.vim-template_cpp	2026-12-12 01:15:37.530245300 +0100
+@@ -0,0 +1,14 @@
++/*
++ *   SPDX-FileCopyrightText: %YEAR% %USER% <%MAIL%>
++ *
++ *   SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++ */
++
++#include "%FILE%.h"
++
++namespace KActivities {
++
++%HERE%
++
++} // namespace KActivities
++
+diff -ruN --strip-trailing-cr a/.vim-template_h b/.vim-template_h
+--- a/.vim-template_h	1970-01-01 01:00:00.000000000 +0100
++++ b/.vim-template_h	2026-12-12 01:15:37.480590600 +0100
+@@ -0,0 +1,18 @@
++/*
++ *   SPDX-FileCopyrightText: %YEAR% %USER% <%MAIL%>
++ *
++ *   SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
++ */
++ */
++
++#ifndef KACTIVITIES_STATS_%GUARD%
++#define KACTIVITIES_STATS_%GUARD%
++
++namespace KActivities {
++
++%HERE%
++
++} // namespace KActivities
++
++#endif // KACTIVITIES_STATS_%GUARD%
++
+diff -ruN --strip-trailing-cr a/CMakeLists.txt b/CMakeLists.txt
+--- a/CMakeLists.txt	2026-11-10 08:24:57.000000000 +0100
++++ b/CMakeLists.txt	2026-12-12 01:15:37.198201100 +0100
+@@ -85,7 +85,7 @@
+ )
+ 
+ ecm_setup_version(PROJECT VARIABLE_PREFIX KACTIVITYMANAGERD
+-                  VERSION_HEADER ${CMAKE_BINARY_DIR}/version.h
++                  VERSION_HEADER ${CMAKE_BINARY_DIR}/kactivitymanagerd_version.h
+                   )
+ 
+ add_subdirectory (src)
+diff -ruN --strip-trailing-cr a/src/service/Application.cpp b/src/service/Application.cpp
+--- a/src/service/Application.cpp	2026-11-10 08:24:57.000000000 +0100
++++ b/src/service/Application.cpp	2026-12-12 01:15:37.448699600 +0100
+@@ -7,7 +7,7 @@
+ // Self
+ #include "Application.h"
+ #include <kactivities-features.h>
+-#include <version.h>
++#include <kactivitymanagerd_version.h>
+ 
+ // Qt
+ #include <QDBusConnection>
+diff -ruN --strip-trailing-cr a/src/service/plugins/sqlite/ResourceLinking.cpp b/src/service/plugins/sqlite/ResourceLinking.cpp
+--- a/src/service/plugins/sqlite/ResourceLinking.cpp	2026-11-10 08:24:57.000000000 +0100
++++ b/src/service/plugins/sqlite/ResourceLinking.cpp	2026-12-12 01:15:37.363055100 +0100
+@@ -15,7 +15,16 @@
+ 
+ // KDE
+ #include <kconfig.h>
++#ifdef Q_OS_WIN
++// KDirNotify is not available in KIO on Windows; file-manager notifications are a no-op.
++namespace org { namespace kde { namespace KDirNotify {
++inline void emitFilesAdded(const QUrl &) {}
++inline void emitFilesAdded(const QList<QUrl> &) {}
++inline void emitFilesRemoved(const QList<QUrl> &) {}
++} } }
++#else
+ #include <kdirnotify.h>
++#endif
+ 
+ // Local
+ #include "Database.h"
+diff -ruN --strip-trailing-cr a/src/service/plugins/sqlite/ResourceScoreMaintainer.cpp b/src/service/plugins/sqlite/ResourceScoreMaintainer.cpp
+--- a/src/service/plugins/sqlite/ResourceScoreMaintainer.cpp	2026-11-10 08:24:57.000000000 +0100
++++ b/src/service/plugins/sqlite/ResourceScoreMaintainer.cpp	2026-12-12 01:15:37.357517600 +0100
+@@ -11,7 +11,12 @@
+ #include <QList>
+ 
+ // System
++#ifdef Q_OS_WIN
++#include <windows.h>
++static inline void sleep(unsigned s) { Sleep(s * 1000); }
++#else
+ #include <unistd.h>
++#endif
+ 
+ // Utils
+ #include <utils/d_ptr_implementation.h>

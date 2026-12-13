@@ -1,0 +1,274 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -64,11 +64,19 @@
+         ColorScheme
+ )
+ 
+-# Wayland features
+-find_package(PlasmaWaylandProtocols 1.10.0 REQUIRED)
+-find_package(Qt6WaylandClient ${QT_MIN_VERSION} REQUIRED CONFIG)
+-find_package(Wayland 1.9 REQUIRED Client)
+-find_package(WaylandProtocols 1.46 REQUIRED)
++# Wayland features (not available on Windows/macOS)
++if(WIN32 OR APPLE)
++    set(_plasma_wayland_default OFF)
++else()
++    set(_plasma_wayland_default ON)
++endif()
++option(WITH_WAYLAND "Build with Wayland support (plasma-shell protocol, background effect)" ${_plasma_wayland_default})
++if(WITH_WAYLAND)
++    find_package(PlasmaWaylandProtocols 1.10.0 REQUIRED)
++    find_package(Qt6WaylandClient ${QT_MIN_VERSION} REQUIRED CONFIG)
++    find_package(Wayland 1.9 REQUIRED Client)
++    find_package(WaylandProtocols 1.46 REQUIRED)
++endif()
+ 
+ if(ENABLE_ACTIVITIES)
+     find_package(PlasmaActivities ${PROJECT_DEP_VERSION} REQUIRED)
+--- a/src/plasma/CMakeLists.txt
++++ b/src/plasma/CMakeLists.txt
+@@ -60,11 +60,15 @@
+     private/blureffectwatcher_p.h
+ )
+ 
+-qt6_generate_wayland_protocol_client_sources(Plasma
+-    PRIVATE_CODE
+-    FILES
+-        ${WaylandProtocols_DATADIR}/staging/ext-background-effect/ext-background-effect-v1.xml
+-)
++if(WITH_WAYLAND)
++    qt6_generate_wayland_protocol_client_sources(Plasma
++        PRIVATE_CODE
++        FILES
++            ${WaylandProtocols_DATADIR}/staging/ext-background-effect/ext-background-effect-v1.xml
++    )
++    target_compile_definitions(Plasma PRIVATE PLASMA_WITH_WAYLAND=1)
++    target_link_libraries(Plasma PRIVATE Qt6::WaylandClient)
++endif()
+ 
+ ecm_qt_declare_logging_category(Plasma
+     HEADER debug_p.h
+@@ -95,7 +99,6 @@
+     KF6::KirigamiPlatform
+ PRIVATE
+     Qt6::Quick
+-    Qt6::WaylandClient
+     KF6::ConfigGui
+     KF6::ColorScheme
+     KF6::ConfigQml
+--- a/src/plasma/private/blureffectwatcher.cpp
++++ b/src/plasma/private/blureffectwatcher.cpp
+@@ -6,6 +6,28 @@
+ 
+ #include "blureffectwatcher_p.h"
+ 
++#ifndef PLASMA_WITH_WAYLAND
++// No Wayland (e.g. Windows): background blur is never reported as active.
++namespace Plasma
++{
++class BackgroundEffectManager
++{
++};
++
++BlurEffectWatcher::BlurEffectWatcher(QObject *parent)
++    : QObject(parent)
++{
++}
++
++BlurEffectWatcher::~BlurEffectWatcher() = default;
++
++bool BlurEffectWatcher::isEffectActive() const
++{
++    return false;
++}
++}
++#else
++
+ #include <QWaylandClientExtensionTemplate>
+ 
+ #include "qwayland-ext-background-effect-v1.h"
+@@ -76,3 +98,5 @@
+ } // namespace Plasma
+ 
+ #include "blureffectwatcher.moc"
++
++#endif // PLASMA_WITH_WAYLAND
+--- a/src/plasmaquick/CMakeLists.txt
++++ b/src/plasmaquick/CMakeLists.txt
+@@ -71,12 +71,14 @@
+     plasmaquick.h
+ )
+ 
+-qt_generate_wayland_protocol_client_sources(PlasmaQuick
+-    PRIVATE_CODE
+-    FILES
+-        "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
+-        "${Wayland_DATADIR}/wayland.xml"
+-)
++if(WITH_WAYLAND)
++    qt_generate_wayland_protocol_client_sources(PlasmaQuick
++        PRIVATE_CODE
++        FILES
++            "${PLASMA_WAYLAND_PROTOCOLS_DIR}/plasma-shell.xml"
++            "${Wayland_DATADIR}/wayland.xml"
++    )
++endif()
+ 
+ ecm_qt_declare_logging_category(PlasmaQuick
+     HEADER debug_p.h
+@@ -101,6 +103,11 @@
+         "$<INSTALL_INTERFACE:${KDE_INSTALL_INCLUDEDIR}/Plasma>" # module version header
+ )
+ 
++if(WITH_WAYLAND)
++    target_compile_definitions(PlasmaQuick PUBLIC PLASMAQUICK_WITH_WAYLAND=1)
++    target_link_libraries(PlasmaQuick PRIVATE Qt6::WaylandClient Wayland::Client)
++endif()
++
+ target_link_libraries(PlasmaQuick
+     PUBLIC
+         Qt6::Gui
+@@ -111,8 +118,6 @@
+     PRIVATE
+         Qt6::Svg
+         Qt6::GuiPrivate
+-        Qt6::WaylandClient
+-        Wayland::Client
+         KF6::ConfigGui
+         KF6::ConfigQml
+         KF6::I18n
+--- a/src/plasmaquick/plasmashellwaylandintegration.h
++++ b/src/plasmaquick/plasmashellwaylandintegration.h
+@@ -11,7 +11,32 @@
+ #include <QPoint>
+ #include <memory>
+ 
++#ifdef PLASMAQUICK_WITH_WAYLAND
+ #include "qwayland-plasma-shell.h"
++#else
++// Stand-in for the generated Wayland protocol enums so callers compile unchanged.
++namespace QtWayland
++{
++struct org_kde_plasma_surface {
++    enum role {
++        role_normal,
++        role_desktop,
++        role_panel,
++        role_onscreendisplay,
++        role_notification,
++        role_tooltip,
++        role_criticalnotification,
++        role_appletpopup,
++    };
++    enum panel_behavior {
++        panel_behavior_always_visible,
++        panel_behavior_auto_hide,
++        panel_behavior_windows_can_cover,
++        panel_behavior_windows_go_below,
++    };
++};
++}
++#endif
+ 
+ #include <plasmaquick/plasmaquick_export.h>
+ 
+@@ -73,9 +98,11 @@
+ private:
+     PlasmaShellWaylandIntegration(QWindow *window);
+ 
++#ifdef PLASMAQUICK_WITH_WAYLAND
+     Q_PRIVATE_SLOT(d, void platformSurfaceCreated(QWindow *window))
+     Q_PRIVATE_SLOT(d, void surfaceCreated())
+     Q_PRIVATE_SLOT(d, void surfaceDestroyed())
++#endif
+ 
+     const std::unique_ptr<PlasmaShellWaylandIntegrationPrivate> d;
+ };
+--- a/src/plasmaquick/plasmashellwaylandintegration.cpp
++++ b/src/plasmaquick/plasmashellwaylandintegration.cpp
+@@ -6,6 +6,51 @@
+ 
+ #include "plasmashellwaylandintegration.h"
+ 
++#ifndef PLASMAQUICK_WITH_WAYLAND
++// No Wayland: every operation is a no-op.
++class PlasmaShellWaylandIntegrationPrivate
++{
++};
++
++PlasmaShellWaylandIntegration::PlasmaShellWaylandIntegration(QWindow *)
++{
++}
++
++PlasmaShellWaylandIntegration::~PlasmaShellWaylandIntegration() = default;
++
++PlasmaShellWaylandIntegration *PlasmaShellWaylandIntegration::get(QWindow *window)
++{
++    static PlasmaShellWaylandIntegration noop(window);
++    return &noop;
++}
++
++void PlasmaShellWaylandIntegration::setPosition(const QPoint &)
++{
++}
++
++void PlasmaShellWaylandIntegration::setPanelBehavior(QtWayland::org_kde_plasma_surface::panel_behavior)
++{
++}
++
++void PlasmaShellWaylandIntegration::setRole(QtWayland::org_kde_plasma_surface::role)
++{
++}
++
++void PlasmaShellWaylandIntegration::setTakesFocus(bool)
++{
++}
++
++void PlasmaShellWaylandIntegration::openUnderCursor()
++{
++}
++
++bool PlasmaShellWaylandIntegration::eventFilter(QObject *, QEvent *)
++{
++    return false;
++}
++#include "moc_plasmashellwaylandintegration.cpp"
++#else
++
+ #include <QGuiApplication>
+ #include <QPlatformSurfaceEvent>
+ #include <QWaylandClientExtensionTemplate>
+@@ -229,3 +274,5 @@
+ }
+ 
+ #include "moc_plasmashellwaylandintegration.cpp"
++
++#endif // PLASMAQUICK_WITH_WAYLAND
+--- a/src/plasmaquick/dialog.cpp
++++ b/src/plasmaquick/dialog.cpp
+@@ -23,7 +23,9 @@
+ #include <QScreen>
+ 
+ #include <KWindowEffects>
++#ifndef Q_OS_WIN
+ #include <KWindowInfo>
++#endif
+ #include <KWindowSystem>
+ #include <Plasma/Corona>
+ 
+--- a/src/declarativeimports/core/CMakeLists.txt
++++ b/src/declarativeimports/core/CMakeLists.txt
+@@ -28,9 +28,12 @@
+         KF6::I18nQml
+         Plasma::Plasma
+         Plasma::PlasmaQuick
+-        Wayland::Client
+ )
+ 
++if(WITH_WAYLAND)
++    target_link_libraries(corebindingsplugin PRIVATE Wayland::Client)
++endif()
++
+ ecm_finalize_qml_module(corebindingsplugin DESTINATION ${KDE_INSTALL_QMLDIR})
+ 
+ ecm_generate_qdoc(corebindingsplugin plasmacore.qdocconf)
