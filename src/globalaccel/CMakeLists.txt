@@ -1,0 +1,13 @@
+# kfenetre-globalaccel: Windows host for KGlobalAccelD (built against the Craft-installed daemon library).
+cmake_minimum_required(VERSION 3.16)
+project(kfenetre-globalaccel CXX)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_AUTOMOC ON)
+find_package(ECM REQUIRED NO_MODULE)
+list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+find_package(Qt6 REQUIRED COMPONENTS Widgets DBus)
+find_package(KF6GlobalAccel REQUIRED)
+find_package(KGlobalAccelD CONFIG REQUIRED)
+add_executable(kfenetre-globalaccel WIN32 main.cpp)
+target_link_libraries(kfenetre-globalaccel PRIVATE Qt6::Widgets Qt6::DBus KF6::GlobalAccel K::KGlobalAccelD)
+install(TARGETS kfenetre-globalaccel RUNTIME DESTINATION bin)

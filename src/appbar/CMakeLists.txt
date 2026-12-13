@@ -1,0 +1,6 @@
+if(WIN32)
+    add_executable(kfenetre-appbar-demo WIN32 appbar_demo.cpp)
+    target_link_libraries(kfenetre-appbar-demo PRIVATE shell32 user32)
+    target_compile_definitions(kfenetre-appbar-demo PRIVATE UNICODE _UNICODE)
+    kfenetre_target_defaults(kfenetre-appbar-demo)
+endif()
