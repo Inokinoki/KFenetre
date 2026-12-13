@@ -9,7 +9,30 @@ KFenetre does **not** fork Plasma. Plasma's QML UIs are reused as-is; Windows-sp
 
 ## Status
 
-M0 — skeleton. See [docs/architecture.md](docs/architecture.md) for module boundaries and the milestone table.
+The Plasma 6 desktop runs on Windows 11 from a Craft-built tree (`C:\CraftRoot`): panel, wallpaper, desktop icons, kickoff launcher (populated from the Start Menu), task manager, clock, system tray, global shortcuts, plus Dolphin and System Settings launched from the panel.
+
+| Piece | State |
+|-------|-------|
+| Companion mode (Explorer visible) | works |
+| "Hide mode" (`KFENETRE_MODE=replace`): Explorer keeps running, its taskbar is hidden and auto-hidden, restored on exit | works; no registry change |
+| Winlogon shell replacement | not done (needs an explicit HKCU opt-in) |
+| Panel as AppBar (work area, maximized windows stop at the panel) | works |
+| Tray bridge (`src/tray`, `Shell_NotifyIcon` -> StatusNotifierItem, with its own watcher) | works; left-click and icon removal on app quit still being verified |
+| Launcher search, window shadows, Plasma KCMs in System Settings | missing |
+
+Upstream changes live in [patches/upstream/](patches/upstream/) (0001-0013); Craft blueprint overlays in `craft/blueprints/`. See [docs/m1-port-log.md](docs/m1-port-log.md) for what was ported and why, [docs/known-issues.md](docs/known-issues.md), and [docs/architecture.md](docs/architecture.md) for module boundaries and milestones.
+
+## Running it (Windows, session of the logged-in user)
+
+```bat
+tools\launch-plasmashell.cmd                 :: companion mode
+powershell -File tools\replace-mode-trial.ps1 :: hide mode, restores Explorer on exit
+tools\run-kapp.cmd dolphin.exe               :: run a Craft app with the shell environment
+```
+
+One-time setup: `tools\gen-start-menu-apps.ps1` (Start Menu entries for the launcher) and `tools\first-run-config.ps1` (icon theme, wallpaper, pinned launchers; run with plasmashell stopped). To get Explorer back at any time, create `%LOCALAPPDATA%\kfenetre\restore-explorer.flag`.
+
+Do not set `QT_STYLE_OVERRIDE` for plasmashell: it also hits QtQuick Controls and every applet fails to load.
 
 ## Building the platform-neutral cores (any OS)
 
