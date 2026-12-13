@@ -1,0 +1,70 @@
+diff -ru --strip-trailing-cr a/shell/windows/layershell/LayerShellQt/window.h b/shell/windows/layershell/LayerShellQt/window.h
+--- a/shell/windows/layershell/LayerShellQt/window.h	2026-12-13 16:07:46.863422500 +0100
++++ b/shell/windows/layershell/LayerShellQt/window.h	2026-12-13 16:07:46.702099000 +0100
+@@ -16,11 +16,13 @@
+ #include <QScreen>
+ #include <QSize>
+ #include <QString>
++#include <QTimer>
+ #include <QEvent>
+ #include <QWindow>
+ 
+ void kfenetreApplyLayerZOrder(quintptr winId, int layer);
+ void kfenetreApplyAppBar(quintptr winId, int edge, int zonePx);
++void kfenetreKeepOnTop(quintptr winId);
+ 
+ namespace LayerShellQt
+ {
+@@ -181,6 +183,15 @@
+         if (window) {
+             window->installEventFilter(this);
+         }
++        // Explorer's taskbar re-asserts itself on top whenever a window is activated; keep panels above it.
++        auto *keepOnTop = new QTimer(this);
++        keepOnTop->setInterval(500);
++        connect(keepOnTop, &QTimer::timeout, this, [this]() {
++            if (m_window && m_window->isVisible() && m_layer >= LayerTop) {
++                kfenetreKeepOnTop(static_cast<quintptr>(m_window->winId()));
++            }
++        });
++        keepOnTop->start();
+     }
+ 
+     bool eventFilter(QObject *watched, QEvent *event) override
+diff -ru --strip-trailing-cr a/shell/windows/layershell/LayerShellQt/zorder_win.cpp b/shell/windows/layershell/LayerShellQt/zorder_win.cpp
+--- a/shell/windows/layershell/LayerShellQt/zorder_win.cpp	2026-12-13 16:07:46.863422500 +0100
++++ b/shell/windows/layershell/LayerShellQt/zorder_win.cpp	2026-12-13 16:07:46.727503500 +0100
+@@ -2,6 +2,7 @@
+     SPDX-FileCopyrightText: 2026 KFenetre contributors
+     SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
+ */
++#include <cwchar>
+ #include <QtGlobal>
+ #include <windows.h>
+ #include <shellapi.h>
+@@ -26,6 +27,25 @@
+     SetWindowPos(hwnd, after, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+ }
+ 
++// Moves a panel back above Explorer's taskbar without activating it. Only acts when a taskbar window
++// is actually above us, so it never fights Plasma's own popups or other topmost windows.
++void kfenetreKeepOnTop(quintptr winId)
++{
++    HWND hwnd = reinterpret_cast<HWND>(winId);
++    if (!hwnd) {
++        return;
++    }
++    int guard = 0;
++    for (HWND above = GetWindow(hwnd, GW_HWNDPREV); above && guard < 64; above = GetWindow(above, GW_HWNDPREV), ++guard) {
++        wchar_t cls[32] = {};
++        GetClassNameW(above, cls, 32);
++        if (wcscmp(cls, L"Shell_TrayWnd") == 0 || wcscmp(cls, L"Shell_SecondaryTrayWnd") == 0) {
++            SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
++            return;
++        }
++    }
++}
++
+ // Reserves screen space for a panel with the shell AppBar API so maximized windows stop at the panel.
+ // edge: 1=top 2=bottom 4=left 8=right (LayerShellQt anchor bits); zonePx: exclusive thickness in pixels (0 = release).
+ void kfenetreApplyAppBar(quintptr winId, int edge, int zonePx)

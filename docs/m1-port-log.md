@@ -178,3 +178,23 @@ AppBar placement, global shortcuts daemon, tray applet.
 ## Launcher popup placement and application list
 - `PopupPlasmaWindow::updatePosition` only applied the computed popup rect on Wayland; on Windows popups opened centred on screen. Now `setPosition()` is applied under `Q_OS_WIN` (libplasma patch 0009). Verified: kickoff opens above the panel, left-aligned.
 - Kickoff's app list was empty: Qt's `ApplicationsLocation` on Windows is the Start Menu, so KService's `DefaultAppDirs` never saw our `.desktop` files. `tools/gen-start-menu-apps.ps1` converts Start Menu `.lnk` shortcuts to `.desktop` entries (+ extracted PNG icons) and writes `%LOCALAPPDATA%\menus\applications.menu` with an explicit `<AppDir>`. 70 entries generated; All Applications lists them with icons. Launching an entry from kickoff is not yet tested.
+
+## Dolphin and System Settings (Craft, same D-Bus session)
+- Dolphin 26.08.3 built via Craft (deps from the binary cache; boost built from source). One transient `LNK1168` on a benchmark exe; plain `--make` retry succeeded.
+- System Settings 6.8.3 needs KF6Auth, which Craft marks Unix-only. Overlay `craft/blueprints/kde/frameworks/tier2/kauth/kauth.py` enables Windows with the FAKE backends and `BUILD_TESTING=OFF` (tests fail to link on MSVC).
+- Pitfall: `craft -i` means "ignore installed" and rebuilds every dependency; do not use it for incremental builds.
+- `tools/run-kapp.cmd <exe>` runs a Craft app with the shell environment. Verified in the RDP session: dolphin.exe and systemsettings.exe both join the existing session-1 `dbus-daemon` (no new daemon). Dolphin shows breeze icons and places; System Settings lists only Networking > Wi-Fi & Internet, since the Plasma-workspace KCMs are not built yet.
+- Known harmless: CMake reports a failed symlink for the `kglobalaccel/*.desktop` shortcut registration during qmerge.
+
+## Dolphin and System Settings inside the Plasma desktop
+- `tools/gen-start-menu-apps.ps1` now also adds `%CRAFTROOT%\bin\data\applications` as an `<AppDir>`, so Craft-built apps (Dolphin, System Settings) are in the launcher's All Applications.
+- `tools/first-run-config.ps1` pins `org.kde.dolphin.desktop` and `systemsettings.desktop` in the icon-tasks applet (run it with plasmashell stopped).
+- `WindowsTasksModel` maps a window's executable to its `.desktop` entry (via KApplicationTrader and the `Exec` line): `AppId`, `AppName`, `GenericName` and `LauncherUrl` come from the service. A running Dolphin now merges with its pinned launcher instead of showing a second button.
+- Launcher search ("dolphin" gives no results): needs krunner's applications/services runners, which are not built on Windows yet.
+- Local-only (not in repo): the plasma-workspace blueprint in the Craft clone got `-DCMAKE_DISABLE_FIND_PACKAGE_KF6UserFeedback=ON`, because installing KUserFeedback (a Dolphin dependency) enabled `shell/userfeedback.cpp`, whose moc include fails on MSVC.
+
+## Launching Craft apps from the panel
+- KConfig `KDesktopFile::isAuthorizedDesktopFile` refuses `.desktop` files outside `ApplicationsLocation` (the Start Menu on Windows) unless executable or root-owned, so KIO would not launch Dolphin/System Settings. Patch `0010` also trusts `applications` dirs under `GenericDataLocation` on Windows. kconfig must be built from source (`craft --no-cache ... kconfig`) with it applied; the binary cache has no patch.
+- AppDir-based entries get absolute-path storage ids, so launchers use `file:///.../x.desktop` URLs (first-run-config and `WindowsTasksModel::LauncherUrl`).
+- Verified by the user: clicking the pinned Dolphin button opens Dolphin.
+- Debugging: `KFENETRE_EXTRA_LOG` (appended to `QT_LOGGING_RULES` by `launch-plasmashell.cmd`). Never enable `qt.qml*`: it floods the log and freezes the shell.

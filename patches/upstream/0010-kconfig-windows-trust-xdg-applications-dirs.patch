@@ -1,0 +1,22 @@
+--- a/src/core/kdesktopfile.cpp	2026-12-13 14:42:28.342564900 +0100
++++ b/src/core/kdesktopfile.cpp	2026-12-13 14:42:28.416564900 +0100
+@@ -126,6 +126,19 @@
+         return true;
+     }
+ 
++#ifdef Q_OS_WIN
++    // On Windows ApplicationsLocation is the Start Menu, and there is no "owned by root" notion:
++    // also trust the XDG-style applications dirs below the generic data locations (e.g. the
++    // KDE install prefix), where KService looks for .desktop files.
++    const QStringList xdgAppsDirs = QStandardPaths::locateAll(QStandardPaths::GenericDataLocation, QStringLiteral("applications"), QStandardPaths::LocateDirectory);
++    for (const QString &dir : xdgAppsDirs) {
++        const QString canonical = QFileInfo(dir).canonicalFilePath();
++        if (!canonical.isEmpty() && realPath.startsWith(canonical + QLatin1Char('/'), sensitivity)) {
++            return true;
++        }
++    }
++#endif
++
+     const QString autostartDir = QStringLiteral("autostart/");
+     const QStringList lstConfigPath = QStandardPaths::standardLocations(QStandardPaths::GenericConfigLocation);
+     auto configIt = std::find_if(lstConfigPath.cbegin(), lstConfigPath.cend(), [&realPath, &autostartDir](const QString &xdgDataPrefix) {

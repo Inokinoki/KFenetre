@@ -38,6 +38,15 @@ if (Test-Path $applets) {
     $desk = "file:///" + ($env:USERPROFILE -replace '\\','/') + "/Desktop"
     Set-IniValue $applets "Containments][$id][Wallpaper][org.kde.image][General" "Image" "file:///$Wallpaper"
     Set-IniValue $applets "Containments][$id][General" "url" $desk
+    $craftRoot = if ($env:CRAFTROOT) { $env:CRAFTROOT } else { "C:\CraftRoot" }
+    $craftApps = ($craftRoot -replace '\\','/') + "/bin/data/applications"
+    # pin Dolphin and System Settings (Craft-built) in the task manager
+    $lines = [System.IO.File]::ReadAllLines($applets); $cur = $null; $tm = $null
+    foreach ($l in $lines) {
+        if ($l -match '^\[(Containments\]\[\d+\]\[Applets\]\[\d+)\]$') { $cur = $Matches[1] }
+        elseif ($l -eq 'plugin=org.kde.plasma.icontasks' -and $cur) { $tm = $cur; break }
+    }
+    if ($tm) { Set-IniValue $applets "$tm][Configuration][General" "launchers" "file:///$craftApps/org.kde.dolphin.desktop,file:///$craftApps/systemsettings.desktop" }
 } else { Write-Warning "No Plasma layout yet: start plasmashell once, stop it, then re-run for wallpaper/desktop folder." }
 
 # activate default global shortcuts registered by plasmashell (none,<default> -> <default>,<default>)

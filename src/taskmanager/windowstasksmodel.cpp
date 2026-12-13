@@ -14,13 +14,19 @@
 #include <dwmapi.h>
 
 #include <QDateTime>
+#include <QDir>
 #include <QFileInfo>
 #include <QGuiApplication>
 #include <QIcon>
 #include <QImage>
 #include <QPixmap>
 #include <QScreen>
+#include <QTimer>
+#include <QHash>
 #include <QUrl>
+
+#include <KApplicationTrader>
+#include <KService>
 
 #include <algorithm>
 
@@ -35,6 +41,42 @@ constexpr WPARAM kRudeAppActivated = 0x8004;
 constexpr WPARAM kFlash = 0x8006;
 
 const wchar_t kHookClass[] = L"KFenetreTasksShellHook";
+
+// Map an executable (by lower-case base name) to the .desktop entry whose Exec runs it, so that
+// windows match pinned launchers and show the application name. Rebuilt when the sycoca changes.
+KService::Ptr serviceForExe(const QString &exePath)
+{
+    static QHash<QString, KService::Ptr> cache;
+    static bool built = false;
+    const QString key = QFileInfo(exePath).completeBaseName().toLower();
+    if (key.isEmpty()) {
+        return {};
+    }
+    auto build = [] {
+        cache.clear();
+        const auto services = KApplicationTrader::query([](const KService::Ptr &) {
+            return true;
+        });
+        for (const KService::Ptr &svc : services) {
+            QString exec = svc->exec().trimmed();
+            QString first;
+            if (exec.startsWith(QLatin1Char('"'))) {
+                first = exec.mid(1, qMax(0, exec.indexOf(QLatin1Char('"'), 1) - 1));
+            } else {
+                first = exec.section(QLatin1Char(' '), 0, 0);
+            }
+            const QString base = QFileInfo(first).completeBaseName().toLower();
+            if (!base.isEmpty() && !cache.contains(base)) {
+                cache.insert(base, svc);
+            }
+        }
+        built = true;
+    };
+    if (!built) {
+        build();
+    }
+    return cache.value(key);
+}
 
 QIcon windowIcon(HWND hwnd)
 {
@@ -294,6 +336,25 @@ public:
             reinterpret_cast<LPARAM>(this));
         // EnumWindows is top-to-bottom z-order; keep it for StackingOrder
         active = GetForegroundWindow();
+
+        // Shell hook activation events are unreliable when Explorer is not the shell (replacement
+        // mode) or for windows that activate before the hook sees them, so also poll the foreground.
+        auto *poll = new QTimer(q);
+        poll->setInterval(500);
+        QObject::connect(poll, &QTimer::timeout, q, [this]() {
+            HWND fg = GetForegroundWindow();
+            if (!fg) {
+                return;
+            }
+            HWND root = GetAncestor(fg, GA_ROOTOWNER);
+            if (root) {
+                fg = root;
+            }
+            if (fg != active && rowOf(fg) >= 0) {
+                setActive(fg);
+            }
+        });
+        poll->start();
     }
 
     void stop()
@@ -356,15 +417,28 @@ QVariant WindowsTasksModel::data(const QModelIndex &index, int role) const
     case Qt::DecorationRole:
         return windowIcon(hwnd);
     case AppId:
-    case AppName: {
-        const QString path = processPath(pid);
-        return QFileInfo(path).completeBaseName().toLower();
-    }
+    case AppName:
     case GenericName:
-        return QString();
     case LauncherUrl:
     case LauncherUrlWithoutIcon: {
         const QString path = processPath(pid);
+        const KService::Ptr svc = serviceForExe(path);
+        if (role == AppId) {
+            return svc ? svc->desktopEntryName() : QFileInfo(path).completeBaseName().toLower();
+        }
+        if (role == AppName) {
+            return svc ? svc->name() : QFileInfo(path).completeBaseName().toLower();
+        }
+        if (role == GenericName) {
+            return svc ? svc->genericName() : QString();
+        }
+        if (svc) {
+            // Our AppDirs are not XDG data dirs, so storage ids are absolute paths: use a file URL.
+            if (QDir::isAbsolutePath(svc->storageId())) {
+                return QUrl::fromLocalFile(svc->entryPath());
+            }
+            return QUrl(QStringLiteral("applications:") + svc->storageId());
+        }
         return path.isEmpty() ? QUrl() : QUrl::fromLocalFile(path);
     }
     case WinIdList:
