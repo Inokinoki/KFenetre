@@ -8,6 +8,8 @@ set QML_IMPORT_PATH=%CRAFTROOT%\qml
 set QML2_IMPORT_PATH=%CRAFTROOT%\qml
 set XDG_DATA_DIRS=%CRAFTROOT%\bin\data;%CRAFTROOT%\share
 set QSG_RHI_PREFER_SOFTWARE_RENDERER=1
+rem Qt 6.10 windows11 style does not paint Dolphin's item selection (selected labels vanish); windowsvista does.
+set QT_STYLE_OVERRIDE=windowsvista
 set "QT_FORCE_STDERR_LOGGING=1"
 set "QT_ASSUME_STDERR_HAS_CONSOLE=1"
 set "QT_LOGGING_TO_CONSOLE=1"

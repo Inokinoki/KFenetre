@@ -22,3 +22,4 @@ KF6, libplasma, plasma-workspace and plasma-desktop must be built from source (M
 
 C: is the only drive; ~23 GB free and <1 GB free RAM at the time of writing. A from-source KF6 + Plasma
 build needs substantially more headroom; free space or add a drive before M1.
+- Dolphin selected item labels vanished with Qt's default windows11 style (selection not painted, text white). `QT_STYLE_OVERRIDE=windowsvista` is set in launch-plasmashell.cmd and run-kapp.cmd; the same issue explains the blank Dolphin status bar tile.

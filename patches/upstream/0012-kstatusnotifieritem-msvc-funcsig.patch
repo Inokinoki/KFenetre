@@ -1,0 +1,12 @@
+diff -ru --strip-trailing-cr a/src/libdbusmenu-qt/debug_p.h b/src/libdbusmenu-qt/debug_p.h
+--- a/src/libdbusmenu-qt/debug_p.h	2026-12-13 17:26:13.198791900 +0100
++++ b/src/libdbusmenu-qt/debug_p.h	2026-12-13 17:26:13.303881800 +0100
+@@ -12,7 +12,7 @@
+ #define _DMBLUE "\033[34m"
+ #define _DMRED "\033[31m"
+ #define _DMRESET "\033[0m"
+-#define _DMTRACE(level, color) (level().nospace() << color << __PRETTY_FUNCTION__ << _DMRESET ":").space()
++#define _DMTRACE(level, color) (level().nospace() << color << __FUNCSIG__ << _DMRESET ":").space()
+ 
+ // Simple macros to get KDebug like support
+ #define DMDEBUG _DMTRACE(qDebug, _DMBLUE)

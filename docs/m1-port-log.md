@@ -198,3 +198,11 @@ AppBar placement, global shortcuts daemon, tray applet.
 - AppDir-based entries get absolute-path storage ids, so launchers use `file:///.../x.desktop` URLs (first-run-config and `WindowsTasksModel::LauncherUrl`).
 - Verified by the user: clicking the pinned Dolphin button opens Dolphin.
 - Debugging: `KFENETRE_EXTRA_LOG` (appended to `QT_LOGGING_RULES` by `launch-plasmashell.cmd`). Never enable `qt.qml*`: it floods the log and freezes the shell.
+
+## Tray bridge (kfenetre-tray)
+- `src/tray/`: window of class `Shell_TrayWnd` receives Shell_NotifyIcon (`WM_COPYDATA`, dwData 1, 32-bit-handle wire format), mirrors each icon as a `KStatusNotifierItem`; clicks go back to the app's callback window (v0 and v4 formats). Non-tray COPYDATA (AppBar) is forwarded to Explorer's real taskbar. TaskbarCreated is broadcast at start so running apps re-add their icons.
+- `kfenetre-tray.exe --watcher` hosts `org.kde.StatusNotifierWatcher` (the kded module is unavailable). It must be a separate process: KStatusNotifierItem queries the watcher synchronously.
+- Upstream KStatusNotifierItem has D-Bus off on Windows (legacy QSystemTrayIcon only, which re-enters our own Shell_TrayWnd and loops). Overlay `craft/blueprints/kde/frameworks/tier2/kstatusnotifieritem/` enables it; patch `0012` fixes `__PRETTY_FUNCTION__` for MSVC. Icons owned by the tray process are ignored.
+- Right-click: the tray is per-monitor DPI-aware (cursor position passed to apps must be physical). The placeholder menu is not exported over DBusMenu (`KSNI_NO_DBUSMENU`), so Plasma calls `ContextMenu(x,y)`; a never-shown QMenu turns that into WM_RBUTTONUP so the app opens its native menu.
+- Dolphin selected labels vanished with Qt's windows11 style; `QT_STYLE_OVERRIDE=windowsvista` is set for the shell and `run-kapp.cmd`.
+- Not done: left-click verification, tray startup from the launch script verified end to end, removal of debug logging; the tray is built with a standalone CMake (`craft-bootstrap/tray.ps1`), not yet part of the repo build.

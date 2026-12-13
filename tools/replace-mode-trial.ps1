@@ -20,8 +20,17 @@ public class TB {
   [StructLayout(LayoutKind.Sequential)] struct APPBARDATA { public uint cbSize; public IntPtr hWnd; public uint uCallbackMessage; public uint uEdge; public int l,t,r,b; public IntPtr lParam; }
   public static int GetState(){ var d=new APPBARDATA(); d.cbSize=(uint)Marshal.SizeOf(d); return (int)SHAppBarMessage(4,ref d); }
   public static void SetState(int s){ var d=new APPBARDATA(); d.cbSize=(uint)Marshal.SizeOf(d); d.hWnd=FindWindow("Shell_TrayWnd",null); d.lParam=(IntPtr)s; SHAppBarMessage(10,ref d); }
-  static void Each(Action<IntPtr> f){ var h=FindWindow("Shell_TrayWnd",null); if(h!=IntPtr.Zero) f(h);
-    IntPtr s=IntPtr.Zero; while((s=FindWindowEx(IntPtr.Zero,s,"Shell_SecondaryTrayWnd",null))!=IntPtr.Zero) f(s); }
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  // Explorer's own taskbar windows only: kfenetre-tray also creates a Shell_TrayWnd (titled "KFenetreTray").
+  static void Each(Action<IntPtr> f){
+    foreach(var cls in new[]{"Shell_TrayWnd","Shell_SecondaryTrayWnd"}){
+      IntPtr h=IntPtr.Zero;
+      while((h=FindWindowEx(IntPtr.Zero,h,cls,null))!=IntPtr.Zero){
+        var sb=new System.Text.StringBuilder(64); GetWindowText(h,sb,64);
+        if(sb.ToString()!="KFenetreTray") f(h);
+      }
+    }
+  }
   public static void Hide(){ Each(h=>{ if(IsWindowVisible(h)) ShowWindow(h,0); }); }
   public static void Show(){ Each(h=>ShowWindow(h,5)); }
 }
