@@ -18,7 +18,7 @@ kde/frameworks/tier1/kwindowsystem
 kde/frameworks/tier1/prison
 kde/frameworks/tier1/solid
 kde/frameworks/tier1/sonnet
-kde/frameworks/tier1/syntax-highlighting:
+kde/frameworks/tier1/syntax-highlighting
 kde/frameworks/tier1/threadweaver
 kde/frameworks/tier2/kcolorscheme
 kde/frameworks/tier2/kcompletion
@@ -28,7 +28,6 @@ kde/frameworks/tier2/kdoctools
 kde/frameworks/tier2/kfilemetadata
 kde/frameworks/tier2/kjobwidgets
 kde/frameworks/tier2/kpackage
-kde/frameworks/tier2/kstatusnotifieritem:
 kde/frameworks/tier2/kunitconversion
 kde/frameworks/tier2/syndication
 kde/frameworks/tier3/kbookmarks
@@ -47,7 +46,7 @@ kde/frameworks/tier3/ktextwidgets
 kde/frameworks/tier3/kwallet
 kde/frameworks/tier3/kxmlgui
 kde/frameworks/tier3/qqc2-desktop-style
-kde/frameworks/tier4/frameworkintegration:
+kde/frameworks/tier4/frameworkintegration
 libs/qt/qtbase
 libs/qt/qtcharts
 libs/qt/qtdeclarative
