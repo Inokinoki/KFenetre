@@ -62,6 +62,11 @@ Copy-Item -Force "$repo\craft\overlay-files\dbus-interfaces\*.xml" "$CraftRoot\b
 EndStep
 
 # ---- 3. packages from cache (everything that needs no patch) ---------------------------------------------------------
+# ---- 3. extra prebuilt dependencies that the (modified) blueprints do not pull in by themselves -------------------------
+Step "Extra dependencies from the binary cache"
+Invoke-Craft libs/qt6/qt5compat qt-libs/qcoro libs/qt6/qtlocation libs/qt6/qtpositioning kde/frameworks/tier1/kholidays kde/frameworks/tier1/prison kde/frameworks/tier3/kparts kde/frameworks/tier3/ktexteditor kde/frameworks/tier2/kdoctools
+EndStep
+
 # ---- 4. patched packages, in dependency order ------------------------------------------------------------------------
 $patch = "C:\Program Files\Git\usr\bin\patch.exe"
 $builds = @(
