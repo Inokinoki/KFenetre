@@ -1,0 +1,53 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -43,7 +43,7 @@
+ # Dependencies
+ set(REQUIRED_QT_VERSION 6.10.0)
+ 
+-find_package(Qt6 ${REQUIRED_QT_VERSION} NO_MODULE REQUIRED Gui)
++find_package(Qt6 ${REQUIRED_QT_VERSION} NO_MODULE REQUIRED Gui DBus)
+ 
+ ecm_set_disabled_deprecation_versions(
+     QT 6.11.0
+@@ -58,7 +58,7 @@
+ 
+ # Subdirectories
+ add_subdirectory(src)
+-if (BUILD_TESTING)
++if (BUILD_TESTING AND NOT WIN32)
+     add_subdirectory(autotests)
+ endif()
+ add_subdirectory(templates)
+--- a/src/dbusrunner.cpp
++++ b/src/dbusrunner.cpp
+@@ -17,7 +17,9 @@
+ #include <QIcon>
+ #include <set>
+ 
++#ifndef Q_OS_WIN
+ #include <KWaylandExtras>
++#endif
+ #include <KWindowSystem>
+ 
+ #include "dbusutils_p.h"
+@@ -288,7 +290,12 @@
+         QDBusConnection::sessionBus().call(runMethod, QDBus::NoBlock);
+     };
+ 
++#ifdef Q_OS_WIN
++    if (false) {
++#else
+     if (KWindowSystem::isPlatformWayland() && qGuiApp->focusWindow()) {
++#endif
++#ifndef Q_OS_WIN
+         auto tokenFuture = KWaylandExtras::xdgActivationToken(qGuiApp->focusWindow(), {});
+         tokenFuture.then(this, [this, service, matchId, actionId, run](const QString &token) {
+             if (!token.isEmpty()) {
+@@ -298,6 +305,7 @@
+             }
+             run();
+         });
++#endif
+     } else {
+         run();
+     }
