@@ -113,6 +113,8 @@ Step "Extra dependencies from the binary cache"
 # craft/preinstall.txt = every Qt/KF6 package installed on the dev PC (minus the ones we build from patched source)
 $pre = Get-Content "$repo\craft\preinstall.txt" | Where-Object { $_ -and $_ -notmatch '^#' }
 Invoke-Craft @pre
+# KDE Plasma/application packages that plasma-workspace needs but its blueprint does not list
+Invoke-Craft kde/plasma/plasma-activities kde/plasma/knighttime kde/unreleased/kirigami-addons kde/applications/libkexiv2
 EndStep
 
 foreach ($b in $later) { Build-Patched $b }
