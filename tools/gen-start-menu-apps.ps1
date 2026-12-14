@@ -58,7 +58,7 @@ $menu = @'
 </Menu>
 '@
 # Qt's ApplicationsLocation on Windows is the Start Menu, so name our dir explicitly.
-$craft = if ($env:CRAFTROOT) { $env:CRAFTROOT } else { 'C:\CraftRoot' }
+$craft = if ($env:CRAFTROOT) { $env:CRAFTROOT } elseif (Test-Path "$PSScriptRoot\..\runtime\bin") { (Resolve-Path "$PSScriptRoot\..\runtime").Path } else { 'C:\CraftRoot' }
 $menu = $menu.Replace('@APPS@', ($apps -replace '\\','/')).Replace('@CRAFT@', ("$craft\bin\data\applications" -replace '\\','/'))
 [IO.File]::WriteAllText((Join-Path $menus 'applications.menu'), $menu, (New-Object Text.UTF8Encoding $false))
 "Generated $n application entries in $apps"

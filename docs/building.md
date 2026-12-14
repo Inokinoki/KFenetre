@@ -103,3 +103,8 @@ Logs: `%LOCALAPPDATA%\kfenetre\logs\` (one file per plasmashell run) and `%LOCAL
 - Stale `CMakeCache.txt` in a work tree must be deleted when flipping options.
 - Disk fills up quickly; clean old build trees under `C:\CraftRoot\build` when done.
 - More background: [m1-port-log.md](m1-port-log.md), [known-issues.md](known-issues.md).
+
+## Packages and CI
+
+- `tools/package.ps1` stages a relocatable runtime (only the DLL closure of the shell and apps, not Craft's clang/python) and writes `KFenetre-<ver>.zip`; `installer/install.ps1` / `uninstall.ps1` install it per user (no admin, no HKLM). `installer/kfenetre.iss` builds `KFenetre-<ver>-setup.exe` with Inno Setup.
+- `.github/workflows/package.yml` runs `tools/ci-build.ps1`: Craft bootstrap, overlays, patched builds in the order of section 3, helpers, then both packages. It is **untested on a fresh runner** (Plasma from source takes hours; run it manually with *workflow_dispatch* first). Pushing a `v*` tag attaches the artifacts to a release.
