@@ -44,6 +44,10 @@ $settings = "$CraftRoot\etc\CraftSettings.ini"
 Set-Alias -Name cls -Value Out-Null -Force -Option AllScope -Scope Global
 . "$CraftRoot\craft\craftenv.ps1" *> $null
 
+# No unit tests for KDE packages: they only add build time and some need Qt modules the cache lacks (e.g. krunner autotests)
+$bs = "$CraftRoot\etc\BlueprintSettings.ini"
+if (-not (Select-String -Path $bs -Pattern '^\[kde\]\s*$' -Quiet)) { Add-Content $bs "`n[kde]`nbuildTests = False`n" }
+
 function Invoke-Craft {
     craft --ci-mode @args 2>&1 | Capture
     if ($LASTEXITCODE) { throw "craft $($args -join ' ') failed ($LASTEXITCODE)" }
