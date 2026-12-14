@@ -6,7 +6,7 @@
 param(
     [string]$CraftRoot = "C:\CraftRoot",
     [string]$Version = "0.1.0",
-    [string]$Abi = "windows-cl-msvc2022-x86_64",
+    [string]$Abi = "windows-cl-msvc2026-x86_64",
     [string]$PlasmaTarget = "6.8.3",
     [string]$FrameworksTarget = "6.32.0"
 )
@@ -28,6 +28,8 @@ if (-not (Test-Path "$CraftRoot\craft\craftenv.ps1")) {
 }
 $settings = "$CraftRoot\etc\CraftSettings.ini"
 (Get-Content $settings) -replace '^#?\s*ABI\s*=.*', "ABI = $Abi" | Set-Content $settings
+# KDE's binary cache only exists for msvc2026 + RelWithDebInfo/Release (not msvc2022 / MinSizeRel)
+(Get-Content $settings) -replace '^#?\s*BuildType\s*=.*', 'BuildType = RelWithDebInfo' | Set-Content $settings
 . "$CraftRoot\craft\craftenv.ps1" *> $null
 
 $script:tail = New-Object System.Collections.Generic.Queue[string]

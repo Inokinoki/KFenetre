@@ -14,7 +14,8 @@ on:
 
 jobs:
   package:
-    runs-on: windows-2022
+    # KDE's Craft binary cache only exists for MSVC 2026 (no msvc2022 cache), so this needs the VS 2026 image.
+    runs-on: windows-2025-vs2026
     timeout-minutes: 360
     steps:
       - uses: actions/checkout@v4
