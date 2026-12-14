@@ -16,7 +16,7 @@ $env:KF_IGNORE_PLATFORM_CHECK = "ON"
 
 $script:tail = New-Object System.Collections.Generic.Queue[string]
 function Capture { process { $l = "$_"; Write-Host $l; $script:tail.Enqueue($l); if ($script:tail.Count -gt 25) { [void]$script:tail.Dequeue() } } }
-function Step($msg) { Write-Host "::group::$msg" }
+function Step($msg) { $script:tail.Clear(); Write-Host "::group::$msg" }
 function EndStep() { Write-Host "::endgroup::" }
 
 try {
@@ -62,15 +62,11 @@ Copy-Item -Force "$repo\craft\overlay-files\dbus-interfaces\*.xml" "$CraftRoot\b
 EndStep
 
 # ---- 3. packages from cache (everything that needs no patch) ---------------------------------------------------------
-Step "Dependencies from the binary cache"
-Invoke-Craft --install-deps dolphin systemsettings
-EndStep
-
 # ---- 4. patched packages, in dependency order ------------------------------------------------------------------------
 $patch = "C:\Program Files\Git\usr\bin\patch.exe"
 $builds = @(
-    @{ pkg = "kglobalaccel";            target = $FrameworksTarget; patches = @("0001") },
     @{ pkg = "kconfig";                 target = $FrameworksTarget; patches = @("0010") },
+    @{ pkg = "kglobalaccel";            target = $FrameworksTarget; patches = @("0001") },
     @{ pkg = "kstatusnotifieritem";     target = $FrameworksTarget; patches = @("0012") },
     @{ pkg = "libplasma";               target = $PlasmaTarget;     patches = @("0002", "0009") },
     @{ pkg = "plasma-activities-stats"; target = $PlasmaTarget;     patches = @("0004") },
@@ -82,6 +78,8 @@ $builds = @(
 )
 foreach ($b in $builds) {
     Step "Build $($b.pkg) $($b.target)"
+    # dependencies first (from the cache, or from source for the patched packages built earlier in this list)
+    Invoke-Craft --install-deps --target $b.target $b.pkg
     Invoke-Craft --no-cache --target $b.target --fetch --unpack $b.pkg
     $work = Get-ChildItem "$CraftRoot\build" -Recurse -Directory -Depth 5 -Filter $b.pkg |
         ForEach-Object { Get-ChildItem "$($_.FullName)\work" -Directory -Filter "$($b.pkg)-*" -ErrorAction SilentlyContinue } | Select-Object -First 1
@@ -95,6 +93,8 @@ foreach ($b in $builds) {
     Invoke-Craft --target $b.target --configure --make --install --qmerge $b.pkg
     EndStep
 }
+# Applications (their dependencies are all installed by now)
+Step "Dolphin and System Settings"; Invoke-Craft dolphin systemsettings; EndStep
 # Not patched but built from the overlays
 foreach ($pkg in "kauth", "krunner", "breeze-icons", "knighttime") { Step "Build $pkg"; Invoke-Craft $pkg; EndStep }
 
