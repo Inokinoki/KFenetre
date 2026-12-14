@@ -30,8 +30,16 @@ $settings = "$CraftRoot\etc\CraftSettings.ini"
 (Get-Content $settings) -replace '^#?\s*ABI\s*=.*', "ABI = $Abi" | Set-Content $settings
 . "$CraftRoot\craft\craftenv.ps1" *> $null
 
-function Craft { craft --ci-mode @args; if ($LASTEXITCODE) { throw "craft $($args -join ' ') failed ($LASTEXITCODE)" } }
+$script:tail = New-Object System.Collections.Generic.Queue[string]
+function Craft {
+    craft --ci-mode @args 2>&1 | ForEach-Object {
+        $l = "$_"; Write-Host $l
+        $script:tail.Enqueue($l); if ($script:tail.Count -gt 25) { [void]$script:tail.Dequeue() }
+    }
+    if ($LASTEXITCODE) { throw "craft $($args -join ' ') failed ($LASTEXITCODE)" }
+}
 
+try {
 # ---- 2. blueprint overlays ------------------------------------------------------------------------------------------
 Step "Blueprint overlays"
 $bp = "$CraftRoot\etc\blueprints\locations\craft-blueprints-kde"
@@ -101,3 +109,9 @@ if (-not $iscc) { $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" }
 & $iscc "/DStage=$stage" "/DVersion=$Version" "/O$out" "$repo\installer\kfenetre.iss"
 if ($LASTEXITCODE) { throw "Inno Setup failed" }
 EndStep
+} catch {
+    $msg = $_.Exception.Message + " || last output: " + (($script:tail.ToArray() | ForEach-Object { $_ -replace '[\r\n%]', ' ' }) -join " // ")
+    Write-Host "::error title=ci-build failed::$msg"
+    if ($env:GITHUB_STEP_SUMMARY) { "## ci-build failed`n$msg" | Out-File -Append $env:GITHUB_STEP_SUMMARY }
+    exit 1
+}
