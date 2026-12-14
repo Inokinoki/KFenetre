@@ -40,6 +40,8 @@ $settings = "$CraftRoot\etc\CraftSettings.ini"
 (Get-Content $settings) -replace '^#?\s*ABI\s*=.*', "ABI = $Abi" | Set-Content $settings
 # KDE's binary cache only exists for msvc2026 + RelWithDebInfo/Release (not msvc2022 / MinSizeRel)
 (Get-Content $settings) -replace '^#?\s*BuildType\s*=.*', 'BuildType = RelWithDebInfo' | Set-Content $settings
+# craftenv.ps1 starts with `cls`, which throws "The handle is invalid" without a console (CI)
+Set-Alias -Name cls -Value Out-Null -Force -Option AllScope -Scope Global
 . "$CraftRoot\craft\craftenv.ps1" *> $null
 
 function Craft {
