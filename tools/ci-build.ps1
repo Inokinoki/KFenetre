@@ -62,14 +62,7 @@ Copy-Item -Force "$repo\craft\overlay-files\dbus-interfaces\*.xml" "$CraftRoot\b
 EndStep
 
 # ---- 3. packages from cache (everything that needs no patch) ---------------------------------------------------------
-# ---- 3. extra prebuilt dependencies that the (modified) blueprints do not pull in by themselves -------------------------
-Step "Extra dependencies from the binary cache"
-# craft/preinstall.txt = every Qt/KF6 package installed on the dev PC (minus the ones we build from patched source)
-$pre = Get-Content "$repo\craft\preinstall.txt" | Where-Object { $_ -and $_ -notmatch '^#' }
-Invoke-Craft @pre
-EndStep
-
-# ---- 4. patched packages, in dependency order ------------------------------------------------------------------------
+# ---- 3. patched packages, in dependency order (kconfig/kglobalaccel first: nothing may pull them in unpatched) ------------------------------------------------------------------------
 $patch = "C:\Program Files\Git\usr\bin\patch.exe"
 $builds = @(
     @{ pkg = "kconfig";                 target = $FrameworksTarget; patches = @("0010") },
@@ -83,7 +76,7 @@ $builds = @(
     @{ pkg = "plasma-workspace";        target = $PlasmaTarget;     patches = @("0003", "0011", "0013") },
     @{ pkg = "plasma-desktop";          target = $PlasmaTarget;     patches = @("0007") }
 )
-foreach ($b in $builds) {
+function Build-Patched($b) {
     Step "Build $($b.pkg) $($b.target)"
     # dependencies first (from the cache, or from source for the patched packages built earlier in this list)
     Invoke-Craft --install-deps --target $b.target $b.pkg
@@ -98,8 +91,19 @@ foreach ($b in $builds) {
         if ($LASTEXITCODE) { throw "patch $n failed for $($b.pkg)" }
     }
     Invoke-Craft --target $b.target --configure --make --install --qmerge $b.pkg
-    EndStep
-}
+    EndStep}
+$early = $builds | Select-Object -First 2
+$later = $builds | Select-Object -Skip 2
+foreach ($b in $early) { Build-Patched $b }
+
+# ---- 4. extra prebuilt dependencies that the (modified) blueprints do not pull in by themselves -------------------------
+Step "Extra dependencies from the binary cache"
+# craft/preinstall.txt = every Qt/KF6 package installed on the dev PC (minus the ones we build from patched source)
+$pre = Get-Content "$repo\craft\preinstall.txt" | Where-Object { $_ -and $_ -notmatch '^#' }
+Invoke-Craft @pre
+EndStep
+
+foreach ($b in $later) { Build-Patched $b }
 # Applications (their dependencies are all installed by now)
 Step "Dolphin and System Settings"; Invoke-Craft dolphin systemsettings; EndStep
 # Not patched but built from the overlays
