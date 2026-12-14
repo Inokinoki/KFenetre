@@ -44,7 +44,7 @@ $settings = "$CraftRoot\etc\CraftSettings.ini"
 Set-Alias -Name cls -Value Out-Null -Force -Option AllScope -Scope Global
 . "$CraftRoot\craft\craftenv.ps1" *> $null
 
-function Craft {
+function Invoke-Craft {
     craft --ci-mode @args 2>&1 | Capture
     if ($LASTEXITCODE) { throw "craft $($args -join ' ') failed ($LASTEXITCODE)" }
 }
@@ -63,7 +63,7 @@ EndStep
 
 # ---- 3. packages from cache (everything that needs no patch) ---------------------------------------------------------
 Step "Dependencies from the binary cache"
-Craft --install-deps --no-cache=false dolphin systemsettings
+Invoke-Craft --install-deps dolphin systemsettings
 EndStep
 
 # ---- 4. patched packages, in dependency order ------------------------------------------------------------------------
@@ -82,7 +82,7 @@ $builds = @(
 )
 foreach ($b in $builds) {
     Step "Build $($b.pkg) $($b.target)"
-    Craft --no-cache --target $b.target --fetch --unpack $b.pkg
+    Invoke-Craft --no-cache --target $b.target --fetch --unpack $b.pkg
     $work = Get-ChildItem "$CraftRoot\build" -Recurse -Directory -Depth 5 -Filter $b.pkg |
         ForEach-Object { Get-ChildItem "$($_.FullName)\work" -Directory -Filter "$($b.pkg)-*" -ErrorAction SilentlyContinue } | Select-Object -First 1
     if (-not $work) { throw "work tree for $($b.pkg) not found" }
@@ -92,11 +92,11 @@ foreach ($b in $builds) {
         & $patch -p1 --binary -d $work.FullName -i $p
         if ($LASTEXITCODE) { throw "patch $n failed for $($b.pkg)" }
     }
-    Craft --target $b.target --configure --make --install --qmerge $b.pkg
+    Invoke-Craft --target $b.target --configure --make --install --qmerge $b.pkg
     EndStep
 }
 # Not patched but built from the overlays
-foreach ($pkg in "kauth", "krunner", "breeze-icons", "knighttime") { Step "Build $pkg"; Craft $pkg; EndStep }
+foreach ($pkg in "kauth", "krunner", "breeze-icons", "knighttime") { Step "Build $pkg"; Invoke-Craft $pkg; EndStep }
 
 # ---- 5. helper processes ---------------------------------------------------------------------------------------------
 Step "kfenetre helpers"
