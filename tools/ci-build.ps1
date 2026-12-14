@@ -64,7 +64,9 @@ EndStep
 # ---- 3. packages from cache (everything that needs no patch) ---------------------------------------------------------
 # ---- 3. extra prebuilt dependencies that the (modified) blueprints do not pull in by themselves -------------------------
 Step "Extra dependencies from the binary cache"
-Invoke-Craft libs/qt6/qt5compat qt-libs/qcoro libs/qt6/qtlocation libs/qt6/qtpositioning kde/frameworks/tier1/kholidays kde/frameworks/tier1/prison kde/frameworks/tier3/kparts kde/frameworks/tier3/ktexteditor kde/frameworks/tier2/kdoctools
+# craft/preinstall.txt = every Qt/KF6 package installed on the dev PC (minus the ones we build from patched source)
+$pre = Get-Content "$repo\craft\preinstall.txt" | Where-Object { $_ -and $_ -notmatch '^#' }
+Invoke-Craft @pre
 EndStep
 
 # ---- 4. patched packages, in dependency order ------------------------------------------------------------------------
