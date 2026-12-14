@@ -14,15 +14,18 @@ $ErrorActionPreference = "Stop"
 $repo = Split-Path $PSScriptRoot -Parent
 $env:KF_IGNORE_PLATFORM_CHECK = "ON"
 
+$script:tail = New-Object System.Collections.Generic.Queue[string]
+function Capture { process { $l = "$_"; Write-Host $l; $script:tail.Enqueue($l); if ($script:tail.Count -gt 25) { [void]$script:tail.Dequeue() } } }
 function Step($msg) { Write-Host "::group::$msg" }
 function EndStep() { Write-Host "::endgroup::" }
 
+try {
 # ---- 1. Craft ------------------------------------------------------------------------------------------------------
 if (-not (Test-Path "$CraftRoot\craft\craftenv.ps1")) {
     Step "Bootstrap Craft"
     $boot = Join-Path $env:TEMP "CraftBootstrap.py"
     Invoke-WebRequest "https://raw.githubusercontent.com/KDE/craft/master/setup/CraftBootstrap.py" -OutFile $boot
-    python $boot --prefix $CraftRoot --use-defaults 2>&1 | Write-Host
+    python $boot --prefix $CraftRoot --use-defaults 2>&1 | Capture
     if ($LASTEXITCODE) { throw "Craft bootstrap failed" }
     EndStep
 }
@@ -32,16 +35,11 @@ $settings = "$CraftRoot\etc\CraftSettings.ini"
 (Get-Content $settings) -replace '^#?\s*BuildType\s*=.*', 'BuildType = RelWithDebInfo' | Set-Content $settings
 . "$CraftRoot\craft\craftenv.ps1" *> $null
 
-$script:tail = New-Object System.Collections.Generic.Queue[string]
 function Craft {
-    craft --ci-mode @args 2>&1 | ForEach-Object {
-        $l = "$_"; Write-Host $l
-        $script:tail.Enqueue($l); if ($script:tail.Count -gt 25) { [void]$script:tail.Dequeue() }
-    }
+    craft --ci-mode @args 2>&1 | Capture
     if ($LASTEXITCODE) { throw "craft $($args -join ' ') failed ($LASTEXITCODE)" }
 }
 
-try {
 # ---- 2. blueprint overlays ------------------------------------------------------------------------------------------
 Step "Blueprint overlays"
 $bp = "$CraftRoot\etc\blueprints\locations\craft-blueprints-kde"
