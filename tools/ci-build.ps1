@@ -87,7 +87,14 @@ function Build-Patched($b) {
     foreach ($n in $b.patches) {
         $p = (Get-ChildItem "$repo\patches\upstream" -Filter "$n-*.patch").FullName
         Write-Host "applying $p in $($work.FullName)"
-        & $patch -p1 --binary -d $work.FullName -i $p
+        # Some patches were generated against a tree without tooling dotfiles (.clang-format, .vim-template:cpp ...);
+        # those sections would "create" files that already exist (or have invalid Windows names): drop them.
+        $text = [IO.File]::ReadAllText($p)
+        $sections = [regex]::Split($text, '(?m)^(?=diff )')
+        $kept = $sections | Where-Object { $_ -notmatch '^diff [^\n]* a/(?:[^/\n]+/)*\.[^/\n]*\s' }
+        $tmp = Join-Path $env:TEMP "kf-$n.patch"
+        [IO.File]::WriteAllText($tmp, ($kept -join ''), (New-Object Text.UTF8Encoding $false))
+        & $patch -p1 --binary -N -d $work.FullName -i $tmp
         if ($LASTEXITCODE) { throw "patch $n failed for $($b.pkg)" }
     }
     Invoke-Craft --target $b.target --configure --make --install --qmerge $b.pkg
