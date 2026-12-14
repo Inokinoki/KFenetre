@@ -49,6 +49,7 @@ Order and patches:
 |---|---|
 | `kglobalaccel` | 0001 |
 | `libplasma` | 0002, 0009 |
+| `krunner` (overlay allows Windows) | 0014 |
 | `plasma-activities-stats` | 0004 |
 | `plasma5support` | 0005 |
 | `kactivitymanagerd` | 0006 |
