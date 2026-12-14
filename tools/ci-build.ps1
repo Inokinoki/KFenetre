@@ -22,7 +22,7 @@ if (-not (Test-Path "$CraftRoot\craft\craftenv.ps1")) {
     Step "Bootstrap Craft"
     $boot = Join-Path $env:TEMP "CraftBootstrap.py"
     Invoke-WebRequest "https://raw.githubusercontent.com/KDE/craft/master/setup/CraftBootstrap.py" -OutFile $boot
-    python $boot --prefix $CraftRoot --no-confirm 2>&1 | Write-Host
+    python $boot --prefix $CraftRoot --use-defaults 2>&1 | Write-Host
     if ($LASTEXITCODE) { throw "Craft bootstrap failed" }
     EndStep
 }
