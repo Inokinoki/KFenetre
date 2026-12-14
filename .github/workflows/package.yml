@@ -9,6 +9,7 @@ on:
         description: "Package version"
         default: "0.1.0"
   push:
+    branches: [ci-packaging]
     tags: ["v*"]
 
 jobs:
@@ -34,7 +35,10 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ github.event.inputs.version }}"
-          if (-not $v) { $v = "${{ github.ref_name }}".TrimStart('v') }
+          if (-not $v) {
+            if ("${{ github.ref }}".StartsWith("refs/tags/v")) { $v = "${{ github.ref_name }}".TrimStart('v') }
+            else { $v = "0.0.0-" + "${{ github.sha }}".Substring(0, 7) }
+          }
           "version=$v" >> $env:GITHUB_OUTPUT
 
       # Craft's download cache is reusable between runs (the build tree is not: it would exceed the cache limit).
