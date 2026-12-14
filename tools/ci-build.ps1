@@ -25,6 +25,13 @@ if (-not (Test-Path "$CraftRoot\craft\craftenv.ps1")) {
     Step "Bootstrap Craft"
     $boot = Join-Path $env:TEMP "CraftBootstrap.py"
     Invoke-WebRequest "https://raw.githubusercontent.com/KDE/craft/master/setup/CraftBootstrap.py" -OutFile $boot
+    # The bootstrap defaults to msvc2022 (+ MinSizeRel), for which KDE publishes no binary cache; select msvc2026 /
+    # RelWithDebInfo *before* its own first `craft` call (the ABI cannot be changed afterwards without redoing it).
+    $src = Get-Content $boot -Raw
+    $src = $src -replace '(?m)^(\s*)\("msvc2022", "cl"\),\s*$', '$1("msvc2026", "cl"),'
+    $src = $src -replace '(?m)^(\s*)boot\.setSettingsValue\("ShortPath"', ('$1boot.setSettingsValue("Compile", "BuildType", "RelWithDebInfo")' + "`n" + '$1boot.setSettingsValue("ShortPath"')
+    if ($src -notmatch 'msvc2026", "cl"\),\s*\n\s*returnDefaultWithoutPrompt') { throw "CraftBootstrap.py layout changed: cannot select msvc2026" }
+    Set-Content $boot $src -NoNewline
     python $boot --prefix $CraftRoot --use-defaults 2>&1 | Capture
     if ($LASTEXITCODE) { throw "Craft bootstrap failed" }
     EndStep
