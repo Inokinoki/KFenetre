@@ -1,0 +1,63 @@
+diff --git a/kde/frameworks/tier3/kglobalaccel/kglobalaccel.py b/kde/frameworks/tier3/kglobalaccel/kglobalaccel.py
+index c93ea1def..842b10494 100644
+--- a/kde/frameworks/tier3/kglobalaccel/kglobalaccel.py
++++ b/kde/frameworks/tier3/kglobalaccel/kglobalaccel.py
+@@ -5,7 +5,7 @@ from CraftCore import CraftCore
+ 
+ class subinfo(info.infoclass):
+     def registerOptions(self):
+-        self.parent.package.categoryInfo.platforms = CraftCore.compiler.Platforms.Linux | CraftCore.compiler.Platforms.FreeBSD
++        self.parent.package.categoryInfo.platforms = CraftCore.compiler.Platforms.Linux | CraftCore.compiler.Platforms.FreeBSD | CraftCore.compiler.Platforms.Windows
+ 
+     def setTargets(self):
+         self.versionInfo.setDefaultValues()
+diff --git a/kde/plasma/libplasma/libplasma.py b/kde/plasma/libplasma/libplasma.py
+index 763714506..017b22daa 100644
+--- a/kde/plasma/libplasma/libplasma.py
++++ b/kde/plasma/libplasma/libplasma.py
+@@ -5,7 +5,7 @@ from CraftCore import CraftCore
+ 
+ class subinfo(info.infoclass):
+     def registerOptions(self):
+-        self.parent.package.categoryInfo.platforms = ~CraftCore.compiler.Platforms.Windows & ~CraftCore.compiler.Platforms.MacOS
++        self.parent.package.categoryInfo.platforms = CraftCore.compiler.Platforms.Windows | CraftCore.compiler.Platforms.Unix
+ 
+     def setTargets(self):
+         self.versionInfo.setDefaultValues()
+diff --git a/kde/plasma/plasma-activities-stats/plasma-activities-stats.py b/kde/plasma/plasma-activities-stats/plasma-activities-stats.py
+index efa9dc062..eb14dbb7b 100644
+--- a/kde/plasma/plasma-activities-stats/plasma-activities-stats.py
++++ b/kde/plasma/plasma-activities-stats/plasma-activities-stats.py
+@@ -5,7 +5,7 @@ from CraftCore import CraftCore
+ 
+ class subinfo(info.infoclass):
+     def registerOptions(self):
+-        self.parent.package.categoryInfo.platforms = ~CraftCore.compiler.Platforms.Windows & ~CraftCore.compiler.Platforms.MacOS
++        self.parent.package.categoryInfo.platforms = CraftCore.compiler.Platforms.Windows | CraftCore.compiler.Platforms.Unix
+ 
+     def setTargets(self):
+         self.versionInfo.setDefaultValues()
+diff --git a/kde/plasma/plasma-workspace/plasma-workspace.py b/kde/plasma/plasma-workspace/plasma-workspace.py
+index a14411134..9a6337090 100644
+--- a/kde/plasma/plasma-workspace/plasma-workspace.py
++++ b/kde/plasma/plasma-workspace/plasma-workspace.py
+@@ -19,7 +19,6 @@ class subinfo(info.infoclass):
+         self.runtimeDependencies["kde/frameworks/tier1/prison"] = None
+         self.runtimeDependencies["kde/frameworks/tier1/solid"] = None
+         self.runtimeDependencies["kde/plasma/plasma-activities"] = None
+-        self.runtimeDependencies["kde/frameworks/tier2/kauth"] = None
+         self.runtimeDependencies["kde/frameworks/tier2/kcrash"] = None
+         self.runtimeDependencies["kde/frameworks/tier2/kdoctools"] = None
+         self.runtimeDependencies["kde/frameworks/tier2/kpackage"] = None
+@@ -39,9 +38,10 @@ class subinfo(info.infoclass):
+         self.runtimeDependencies["kde/frameworks/tier3/ktextwidgets"] = None
+         self.runtimeDependencies["kde/frameworks/tier3/kwallet"] = None
+         self.runtimeDependencies["kde/plasma/libplasma"] = None
+-        self.runtimeDependencies["kde/plasma/kwin"] = None
+ 
+ 
+ class Package(CraftPackageObject.get("kde/plasma").pattern):
+     def __init__(self, **kwargs):
+         super().__init__(**kwargs)
++        # KUserFeedback is now installed (Dolphin dep); the shell telemetry glue does not build on MSVC.
++        self.subinfo.options.configure.args += ["-DCMAKE_DISABLE_FIND_PACKAGE_KF6UserFeedback=ON"]

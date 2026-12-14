@@ -52,13 +52,13 @@ function Invoke-Craft {
 # ---- 2. blueprint overlays ------------------------------------------------------------------------------------------
 Step "Blueprint overlays"
 $bp = "$CraftRoot\etc\blueprints\locations\craft-blueprints-kde"
-Copy-Item -Recurse -Force "$repo\craft\blueprints\kde\*" $bp
-Copy-Item -Recurse -Force "$repo\craft\overlay-files\*" $bp -ErrorAction SilentlyContinue
-# plasma-workspace: KUserFeedback enables a shell file that does not compile with MSVC
-$pw = "$bp\kde\plasma\plasma-workspace\plasma-workspace.py"
-if ((Get-Content $pw -Raw) -notmatch 'KF6UserFeedback') {
-    (Get-Content $pw -Raw) -replace '(class Package\(CMakePackageBase\):\s*\n\s*def __init__\(self\):\s*\n\s*CMakePackageBase.__init__\(self\)\s*\n)', "`$1        self.subinfo.options.configure.args += `"-DCMAKE_DISABLE_FIND_PACKAGE_KF6UserFeedback=ON `"`n" | Set-Content $pw -NoNewline
-}
+Copy-Item -Recurse -Force "$repo\craft\blueprints\kde\*" "$bp\kde"
+# small edits to upstream blueprints (Windows platform flags, dropped kwin/kauth deps, KUserFeedback off)
+git -C $bp apply --whitespace=nowarn "$repo\craft\blueprints\blueprint-edits.patch"
+if ($LASTEXITCODE) { throw "blueprint-edits.patch does not apply to the current blueprints" }
+# reconstructed KStatusNotifierItem D-Bus interface XMLs (not in the Windows cache)
+New-Item -ItemType Directory -Force "$CraftRoot\bin\data\dbus-1\interfaces" | Out-Null
+Copy-Item -Force "$repo\craft\overlay-files\dbus-interfaces\*.xml" "$CraftRoot\bin\data\dbus-1\interfaces\"
 EndStep
 
 # ---- 3. packages from cache (everything that needs no patch) ---------------------------------------------------------
