@@ -119,7 +119,7 @@ EndStep
 
 foreach ($b in $later) { Build-Patched $b }
 # Applications (their dependencies are all installed by now)
-Step "Dolphin and System Settings"; Invoke-Craft dolphin systemsettings; EndStep
+Step "Dolphin and System Settings"; Invoke-Craft kde/frameworks/tier2/kauth; Invoke-Craft dolphin systemsettings; EndStep
 # Not patched but built from the overlays
 foreach ($pkg in "kauth", "krunner", "breeze-icons", "knighttime") { Step "Build $pkg"; Invoke-Craft $pkg; EndStep }
 
