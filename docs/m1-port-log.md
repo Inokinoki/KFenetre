@@ -211,3 +211,11 @@ AppBar placement, global shortcuts daemon, tray applet.
 ## Panel stacking and work area
 - Patch `0011`: the panel is re-raised (500 ms timer, `SetWindowPos(HWND_TOPMOST, NOACTIVATE)`) only when a `Shell_TrayWnd`/`Shell_SecondaryTrayWnd` sits above it in z-order.
 - Patch `0013`: `kfenetreApplyAppBar` clamps the reserved zone to the window extent and, with `KFENETRE_MODE=replace` (hide mode), skips `ABM_QUERYPOS`: Explorer's auto-hidden taskbar still counted there and left a gap above the panel under maximized windows. Verified by the user.
+
+## M2 safety net: kfenetre-session (2026-12-15)
+- `src/session/main_win.cpp` (plain Win32, no Qt) runs `launch-plasmashell.cmd` in a job object, restarts it on a non-zero exit (`WatchdogPolicy`: 3 crashes in 30 s => fallback), and in `--mode hide` hides/auto-hides Explorer's taskbar (`src/explorer`, port of `replace-mode-trial.ps1`) and runs Plasma with `KFENETRE_MODE=replace`.
+- Recovery without Plasma: **Ctrl+Alt+Shift+E** (`RegisterHotKey` in the session's own message loop) or the flag file `%LOCALAPPDATA%\kfenetre\restore-explorer.flag` => kill the whole job, force the taskbar back, start Explorer if missing, exit. Log: `%LOCALAPPDATA%\kfenetre\session.log`.
+- Normal exit paths only undo what the session did (`restore()`); emergency paths use `forceRestore()`.
+- Tested in the interactive session with stand-in launchers (clean quit, crash loop, hotkey via `keybd_event`, flag file): all end with Explorer running. Hide mode itself was not re-tested through the new exe (the old script was hiding the taskbar at the time).
+- Not done: packaging the exe (add to `tools/package.ps1` / installer shortcuts), `kfenetre-ctl`, autostart/Winlogon.
+

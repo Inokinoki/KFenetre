@@ -1,5 +1,9 @@
 add_subdirectory(core)
 
+if(KFENETRE_BUILD_EXPLORER)
+    add_subdirectory(explorer)
+endif()
+
 if(KFENETRE_BUILD_SESSION)
     add_subdirectory(session)
 endif()
