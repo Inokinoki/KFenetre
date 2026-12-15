@@ -210,8 +210,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
          narrow(launcher).c_str());
 
     kfenetre::explorer::TaskbarHider hider;
+    const std::wstring stateFile = state + L"\\taskbar-state.txt"; // lets kfenetre-ctl restore the right AppBar state
     if (hide) {
         hider.hide();
+        if (FILE *f = nullptr; _wfopen_s(&f, stateFile.c_str(), L"w") == 0 && f) {
+            std::fprintf(f, "%u\n", hider.originalState());
+            std::fclose(f);
+        }
     }
 
     WatchdogPolicy policy(opts.maxCrashes, std::chrono::seconds(opts.windowSeconds));
@@ -288,6 +293,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int)
     const bool explorerOk = kfenetre::explorer::ensureExplorerRunning();
     logf("explorer %s", explorerOk ? "running" : "NOT running");
     DeleteFileW(flag.c_str());
+    DeleteFileW(stateFile.c_str());
     if (hotkey) {
         UnregisterHotKey(nullptr, kHotkeyId);
     }

@@ -23,7 +23,13 @@ public:
     {
         return m_hidden;
     }
-
+    /// AppBar state (bit0 auto-hide, bit1 always-on-top) saved by hide(); valid while hidden().
+    unsigned originalState() const
+    {
+        return m_originalState;
+    }
+    /// For a separate process (kfenetre-ctl) that only knows the state the session saved on disk.
+    static void applyAppBarState(unsigned state);
 private:
     unsigned m_originalState = 0;
     bool m_hidden = false;

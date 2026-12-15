@@ -131,6 +131,13 @@ foreach ($p in "globalaccel", "tray") {
     if ($LASTEXITCODE) { throw "build of kfenetre-$p failed" }
     Copy-Item "$repo\build\$p\kfenetre-$p.exe" "$CraftRoot\bin\" -Force
 }
+# kfenetre-session (watchdog / hide mode / recovery hotkey) and kfenetre-ctl come from the repository's own CMake build
+cmake -S $repo -B "$repo\build\repo" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DKFENETRE_BUILD_TESTS=ON
+cmake --build "$repo\build\repo"
+if ($LASTEXITCODE) { throw "build of kfenetre-session / kfenetre-ctl failed" }
+ctest --test-dir "$repo\build\repo" --output-on-failure
+if ($LASTEXITCODE) { throw "unit tests failed" }
+Copy-Item "$repo\build\repo\src\session\kfenetre-session.exe", "$repo\build\repo\src\tools\kfenetre-ctl\kfenetre-ctl.exe" "$CraftRoot\bin\" -Force
 EndStep
 
 # ---- 6. packages -----------------------------------------------------------------------------------------------------

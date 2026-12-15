@@ -219,3 +219,9 @@ AppBar placement, global shortcuts daemon, tray applet.
 - Tested in the interactive session with stand-in launchers (clean quit, crash loop, hotkey via `keybd_event`, flag file): all end with Explorer running. Hide mode itself was not re-tested through the new exe (the old script was hiding the taskbar at the time).
 - Not done: packaging the exe (add to `tools/package.ps1` / installer shortcuts), `kfenetre-ctl`, autostart/Winlogon.
 
+## P0: kfenetre-ctl (2026-12-15)
+- `src/tools/kfenetre-ctl`: `status` (Windows build, Explorer taskbar, session/plasmashell/tray processes, pending flag), `start [--mode companion|hide]` (detached `kfenetre-session`), `stop` (flag file, waits for the session), `restore` (emergency: flag + force the taskbar back, restore the AppBar state the session saved in `%LOCALAPPDATA%\kfenetre\taskbar-state.txt`, start Explorer if missing), `dump [--out file]` (bug-report text: status, env, tails of session/trial/plasmashell logs).
+- The session writes `taskbar-state.txt` while hide mode is active so a separate process can undo the auto-hide.
+- `kfenetre-session.exe` and `kfenetre-ctl.exe` are built by `tools/ci-build.ps1` from the repository CMake build (unit tests run there) and shipped in `runtime\bin`; the installer adds Start Menu shortcuts (session companion/hide, status).
+- Still open in P0: `kfenetre-appsync` as a native tool (Start Menu + `shell:AppsFolder` -> `.desktop`; today `tools/gen-start-menu-apps.ps1`), `explorer/` Win-key interception.
+

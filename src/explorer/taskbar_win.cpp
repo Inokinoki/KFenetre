@@ -60,6 +60,11 @@ void setAppBarState(unsigned state)
 }
 } // namespace
 
+void TaskbarHider::applyAppBarState(unsigned state)
+{
+    setAppBarState(state);
+}
+
 void TaskbarHider::hide()
 {
     if (!m_hidden) {

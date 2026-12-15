@@ -4,6 +4,8 @@ if(KFENETRE_BUILD_EXPLORER)
     add_subdirectory(explorer)
 endif()
 
+add_subdirectory(tools/kfenetre-ctl)
+
 if(KFENETRE_BUILD_SESSION)
     add_subdirectory(session)
 endif()

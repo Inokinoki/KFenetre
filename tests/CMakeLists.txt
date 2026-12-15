@@ -8,6 +8,7 @@ endfunction()
 
 kfenetre_add_test(test_watchdogpolicy KFenetre::SessionCore)
 kfenetre_add_test(test_sessionoptions KFenetre::SessionCore)
+kfenetre_add_test(test_ctloptions KFenetre::CtlCore)
 kfenetre_add_test(test_mode KFenetre::Core)
 kfenetre_add_test(test_windowsbuild KFenetre::Core)
 
