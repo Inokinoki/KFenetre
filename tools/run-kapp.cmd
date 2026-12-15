@@ -1,7 +1,9 @@
 @echo off
 rem Runs a Craft-built KDE app (dolphin, systemsettings, ...) with the same environment as the
 rem companion shell, so it joins the same D-Bus session. Usage: run-kapp.cmd <exe> [args]
-set CRAFTROOT=C:\CraftRoot
+if not defined CRAFTROOT set "CRAFTROOT=C:\CraftRoot"
+rem packaged layout: <install>\tools next to <install>\runtime
+if exist "%~dp0..\runtime\bin\plasmashell.exe" for %%I in ("%~dp0..\runtime") do set "CRAFTROOT=%%~fI"
 set PATH=%CRAFTROOT%\bin;%CRAFTROOT%\dev-utils\bin;%PATH%
 set QT_PLUGIN_PATH=%CRAFTROOT%\plugins
 set QML_IMPORT_PATH=%CRAFTROOT%\qml

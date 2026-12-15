@@ -20,7 +20,7 @@ The Plasma 6 desktop runs on Windows 11 from a Craft-built tree (`C:\CraftRoot`)
 | Tray bridge (`src/tray`, `Shell_NotifyIcon` -> StatusNotifierItem, with its own watcher) | works; left-click and icon removal on app quit still being verified |
 | Launcher search, window shadows, Plasma KCMs in System Settings | missing |
 
-Upstream changes live in [patches/upstream/](patches/upstream/) (0001-0013); Craft blueprint overlays in `craft/blueprints/`. See [docs/m1-port-log.md](docs/m1-port-log.md) for what was ported and why, [docs/known-issues.md](docs/known-issues.md), and [docs/architecture.md](docs/architecture.md) for module boundaries and milestones.
+Upstream changes live in [patches/upstream/](patches/upstream/) (0001-0014); Craft blueprint overlays in `craft/blueprints/`. See [docs/m1-port-log.md](docs/m1-port-log.md) for what was ported and why, [docs/known-issues.md](docs/known-issues.md), and [docs/architecture.md](docs/architecture.md) for module boundaries and milestones.
 
 ## Building and running it (Windows)
 

@@ -1,15 +1,7 @@
 diff -ru --strip-trailing-cr a/shell/windows/layershell/LayerShellQt/zorder_win.cpp b/shell/windows/layershell/LayerShellQt/zorder_win.cpp
 --- a/shell/windows/layershell/LayerShellQt/zorder_win.cpp	2026-12-13 18:06:23.648210900 +0100
 +++ b/shell/windows/layershell/LayerShellQt/zorder_win.cpp	2026-12-13 18:06:23.513886500 +0100
-@@ -2,6 +2,7 @@
-     SPDX-FileCopyrightText: 2026 KFenetre contributors
-     SPDX-License-Identifier: LGPL-2.1-only OR LGPL-3.0-only OR LicenseRef-KDE-Accepted-LGPL
- */
-+#include <cwchar>
- #include <QtGlobal>
- #include <windows.h>
- #include <shellapi.h>
-@@ -67,11 +68,40 @@
+@@ -67,11 +67,40 @@
      HMONITOR mon = MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
      MONITORINFO mi{sizeof(mi)};
      GetMonitorInfoW(mon, &mi);

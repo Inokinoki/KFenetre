@@ -1,0 +1,77 @@
+name: Package (Windows)
+
+# Builds the Plasma runtime from source with KDE Craft and produces KFenetre-<version>.zip and
+# KFenetre-<version>-setup.exe. Slow (hours) and not yet proven on a fresh runner; run it by hand first.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version"
+        default: "0.1.0"
+  push:
+    branches: [ci-packaging]
+    tags: ["v*"]
+
+jobs:
+  package:
+    # KDE's Craft binary cache only exists for MSVC 2026 (no msvc2022 cache), so this needs the VS 2026 image.
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+
+      # Craft needs a lot of room; the repository checkout and Craft live on the big drive.
+      - name: Free disk space
+        shell: pwsh
+        run: |
+          Get-PSDrive C, D | Format-Table Name, Free
+          Remove-Item -Recurse -Force "C:\Android", "C:\Program Files\dotnet\sdk\*\Sdks\Microsoft.NET.Sdk.Web" -ErrorAction SilentlyContinue
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Resolve version
+        id: v
+        shell: pwsh
+        run: |
+          $v = "${{ github.event.inputs.version }}"
+          if (-not $v) {
+            if ("${{ github.ref }}".StartsWith("refs/tags/v")) { $v = "${{ github.ref_name }}".TrimStart('v') }
+            else { $v = "0.0.0-" + "${{ github.sha }}".Substring(0, 7) }
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+
+      # Craft's download cache is reusable between runs (the build tree is not: it would exceed the cache limit).
+      - uses: actions/cache@v4
+        with:
+          path: C:\CraftRoot\download
+          key: craft-download-${{ hashFiles('patches/upstream/*.patch', 'tools/ci-build.ps1') }}
+          restore-keys: craft-download-
+
+      - name: Build and package
+        shell: pwsh
+        run: tools\ci-build.ps1 -Version ${{ steps.v.outputs.version }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KFenetre-${{ steps.v.outputs.version }}
+          path: |
+            dist/*.zip
+            dist/*-setup.exe
+          if-no-files-found: error
+
+      - name: Upload Craft logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: craft-logs
+          path: C:\CraftRoot\logs
+
+      - name: Attach to GitHub release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            dist/*-setup.exe

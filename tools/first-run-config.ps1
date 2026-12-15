@@ -38,7 +38,7 @@ if (Test-Path $applets) {
     $desk = "file:///" + ($env:USERPROFILE -replace '\\','/') + "/Desktop"
     Set-IniValue $applets "Containments][$id][Wallpaper][org.kde.image][General" "Image" "file:///$Wallpaper"
     Set-IniValue $applets "Containments][$id][General" "url" $desk
-    $craftRoot = if ($env:CRAFTROOT) { $env:CRAFTROOT } else { "C:\CraftRoot" }
+    $craftRoot = if ($env:CRAFTROOT) { $env:CRAFTROOT } elseif (Test-Path "$PSScriptRoot\..\runtime\bin") { (Resolve-Path "$PSScriptRoot\..\runtime").Path } else { "C:\CraftRoot" }
     $craftApps = ($craftRoot -replace '\\','/') + "/bin/data/applications"
     # pin Dolphin and System Settings (Craft-built) in the task manager
     $lines = [System.IO.File]::ReadAllLines($applets); $cur = $null; $tm = $null
