@@ -40,6 +40,10 @@ std::string quoteExecArg(const std::string &arg);
 /// Exec= value. `appsyncExe` is only used for Packaged entries.
 std::string buildExec(const AppEntry &app, const std::string &appsyncExe);
 
+/// Latin search keywords derived from the package or program name (the display name may be non-Latin: a Store app
+/// called "计算器" is still found by "calc"). Never contains the display name itself.
+std::vector<std::string> keywordsFor(const AppEntry &app);
+
 /// Complete .desktop file content (UTF-8, LF line endings, trailing newline).
 std::string buildDesktopEntry(const AppEntry &app, const std::string &appsyncExe);
 

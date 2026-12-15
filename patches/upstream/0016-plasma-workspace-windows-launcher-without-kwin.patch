@@ -1,0 +1,12 @@
+--- a/shell/shellcorona.cpp
++++ b/shell/shellcorona.cpp
+@@ -2959,6 +2959,9 @@
+         QDBusReply<QString> reply = *watcher;
+         if (reply.isValid()) {
+             activateLauncherMenu(reply.value());
++        } else {
++            // no KWin on the session bus (Windows): fall back to the primary screen
++            activateLauncherMenu(QString());
+         }
+     });
+ }

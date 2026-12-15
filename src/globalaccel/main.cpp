@@ -3,13 +3,22 @@
 // KDE normally gets key events from KWin or the X server; here a WH_KEYBOARD_LL hook feeds them in and
 // swallows a key only when a registered shortcut consumed it.
 
+#include "metakey.h"
+
 #include <kglobalacceld.h>
 
 #include <QApplication>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
+#include <QDBusMessage>
+#include <QDBusServiceWatcher>
 #include <QDebug>
 #include <QSet>
 
+#include <atomic>
+
 #include <windows.h>
+#undef interface // objbase.h: clashes with QDBusConnection::interface()
 
 namespace
 {
@@ -17,6 +26,19 @@ KGlobalAccelD *g_daemon = nullptr;
 HHOOK g_hook = nullptr;
 bool g_acceptInjected = false; // KFENETRE_ACCEPT_INJECTED=1: lets automated tests drive shortcuts
 QSet<DWORD> g_swallowed; // keys whose press was consumed: also swallow their release
+kfenetre::MetaKeyTracker g_meta; // "Windows key tapped alone" -> shortcut "Meta" (the launcher)
+std::atomic<bool> g_shellUp{false}; // org.kde.plasmashell is on the session bus
+
+/// Presses and releases an unassigned key. Windows opens the Start menu when Win is released and nothing else was
+/// pressed meanwhile; this makes the tap look like a combination so the Start menu stays closed.
+void cancelStartMenu()
+{
+    INPUT in[2] = {};
+    in[0].type = in[1].type = INPUT_KEYBOARD;
+    in[0].ki.wVk = in[1].ki.wVk = 0xFF;
+    in[1].ki.dwFlags = KEYEVENTF_KEYUP;
+    SendInput(2, in, sizeof(INPUT));
+}
 
 int qtKeyFromVk(DWORD vk)
 {
@@ -94,6 +116,25 @@ LRESULT CALLBACK keyboardProc(int code, WPARAM wp, LPARAM lp)
         const bool up = (wp == WM_KEYUP || wp == WM_SYSKEYUP);
         const DWORD vk = kb->vkCode;
 
+        const bool isLeftWin = vk == VK_LWIN, isRightWin = vk == VK_RWIN;
+        const auto metaKey = isLeftWin ? kfenetre::MetaKeyTracker::Key::LeftMeta
+            : isRightWin               ? kfenetre::MetaKeyTracker::Key::RightMeta
+                                       : kfenetre::MetaKeyTracker::Key::Other;
+        if ((down || up) && g_meta.onKey(metaKey, down) == kfenetre::MetaKeyTracker::Action::Tap && g_shellUp) {
+            // Win tapped on its own: open Plasma's launcher (what KWin's modifier-only "Meta" shortcut does) and
+            // keep the Windows Start menu closed. Only while plasmashell is on the bus: without it Win must keep
+            // opening Start.
+            QDBusConnection::sessionBus().asyncCall(QDBusMessage::createMethodCall(QStringLiteral("org.kde.plasmashell"),
+                                                                                   QStringLiteral("/PlasmaShell"),
+                                                                                   QStringLiteral("org.kde.PlasmaShell"),
+                                                                                   QStringLiteral("activateLauncherMenu")));
+            qInfo() << "kfenetre-globalaccel: Win tap -> activateLauncherMenu";
+            cancelStartMenu();
+        }
+        if (isLeftWin || isRightWin) {
+            return CallNextHookEx(g_hook, code, wp, lp); // the Win key itself always reaches Windows
+        }
+
         if (up && g_swallowed.remove(vk)) {
             g_daemon->keyEvent(qtKeyFromVk(vk), ShortcutKeyState::Released);
             return 1;
@@ -127,6 +168,17 @@ int main(int argc, char **argv)
     }
     g_daemon = &daemon;
     g_acceptInjected = qEnvironmentVariableIntValue("KFENETRE_ACCEPT_INJECTED") != 0;
+    // the Win key only opens the launcher while plasmashell can answer
+    QDBusServiceWatcher shellWatcher(QStringLiteral("org.kde.plasmashell"), QDBusConnection::sessionBus());
+    auto shellState = [](bool up) {
+        g_shellUp = up;
+        qInfo() << "kfenetre-globalaccel: plasmashell" << (up ? "is on the bus: Win key opens the launcher" : "left the bus: Win key opens Start");
+    };
+    QObject::connect(&shellWatcher, &QDBusServiceWatcher::serviceRegistered, &shellWatcher, [shellState] { shellState(true); });
+    QObject::connect(&shellWatcher, &QDBusServiceWatcher::serviceUnregistered, &shellWatcher, [shellState] { shellState(false); });
+    if (QDBusConnection::sessionBus().interface() && QDBusConnection::sessionBus().interface()->isServiceRegistered(QStringLiteral("org.kde.plasmashell"))) {
+        shellState(true);
+    }
     g_hook = SetWindowsHookExW(WH_KEYBOARD_LL, keyboardProc, GetModuleHandleW(nullptr), 0);
     if (!g_hook) {
         qWarning() << "kfenetre-globalaccel: keyboard hook failed" << GetLastError();
