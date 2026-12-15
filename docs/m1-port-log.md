@@ -232,3 +232,10 @@ AppBar placement, global shortcuts daemon, tray applet.
 - Pure core (`appsync_core`: slug, Exec/.desktop/menu text, merge) is unit-tested (`test_appsync`); the COM part is Win32 only. Options: `--list`, `--apps-dir/--icons-dir/--menu-dir`, `--craft-root`, `--no-menu`, `--no-packaged`.
 - Dev PC: 163 entries (73 Start Menu, 90 packaged), 163 icons. Output verified by reading the generated files in a scratch directory; `--launch` and the effect on the live kickoff menu were not exercised yet.
 
+
+## P0: kfenetre-appsync --watch (2026-12-15)
+- `kfenetre-appsync --watch` keeps the application list current. Triggers: `ReadDirectoryChangesW` on both Start Menu `Programs` trees, `RegNotifyChangeKeyValue` on the AppModel package repository (`HKCU` and `HKLM`, the Store/MSIX signal), and a safety-net rescan every `--rescan-interval <minutes>` (default 10, `0` = events only; also `KFENETRE_APPSYNC_RESCAN_MINUTES`, the flag wins; clamped to 1..1440, invalid values are rejected).
+- Pure `WatchScheduler` (`watch_core`, `test_watch`): 2 s debounce after the last event, forced scan after 30 s of continuous events, timer counted from the last scan. A buffer overflow is just another event.
+- A pass rewrites only `.desktop`/menu files whose content differs, keeps existing icons (only the startup pass re-renders them) and removes stale `kfenetre-*.desktop`. When something changed it runs `kbuildsycoca6` (`--no-sycoca` to skip) and schedules one follow-up pass: the shell's AppsFolder lags behind the Start Menu, so a deleted shortcut briefly shows up as a "packaged" entry.
+- One watcher per applications directory (named mutex). Stop with Ctrl+C or by killing the process.
+- Verified on the dev PC (scratch and real profile): add and delete of a Start Menu shortcut is picked up within about 3 s, `ksycoca6` is rebuilt, the 1-minute timer pass reports "unchanged" and writes nothing. Not verified: the registry (Store install) trigger with a real install, and that a running Kickoff redraws without a restart. The watcher is not started by the session yet.
