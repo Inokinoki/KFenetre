@@ -92,7 +92,7 @@ foreach ($s in "fonts", "locale", "qt6", "poppler") { Copy-Tree "share\$s" }
 foreach ($e in "dbus-1", "xdg", "ssl", "xml") { Copy-Tree "etc\$e" }
 if (Test-Path "$CraftRoot\bin\kconf_update_bin") { Copy-Tree "bin\kconf_update_bin" }
 
-Copy-Item "$repo\tools\*.cmd", "$repo\tools\*.ps1" "$stage\tools\" -Exclude probe-*.ps1, package.ps1
+Copy-Item "$repo\tools\*.cmd", "$repo\tools\*.ps1" "$stage\tools\" -Exclude probe-*.ps1, package.ps1, ci-build.ps1
 Copy-Item "$repo\installer\install.ps1", "$repo\installer\uninstall.ps1" $stage
 Copy-Item "$repo\README.md", "$repo\LICENSES" $stage -Recurse -ErrorAction SilentlyContinue
 $size = (Get-ChildItem $stage -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
