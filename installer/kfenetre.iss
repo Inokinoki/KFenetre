@@ -39,7 +39,14 @@ Name: "{group}\Restore Explorer taskbar"; Filename: "powershell.exe"; Parameters
 Name: "{group}\Uninstall KFenetre"; Filename: "{uninstallexe}"
 
 [Run]
-Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\gen-start-menu-apps.ps1"""; Flags: runhidden; StatusMsg: "Indexing Start Menu apps for the launcher..."
+Filename: "{app}\runtime\bin\kfenetre-appsync.exe"; Flags: runhidden; StatusMsg: "Indexing installed apps for the launcher..."; Check: AppSyncExists
+Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -File ""{app}\tools\gen-start-menu-apps.ps1"""; Flags: runhidden; StatusMsg: "Indexing Start Menu apps for the launcher..."; Check: not AppSyncExists
+
+[Code]
+function AppSyncExists: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\runtime\bin\kfenetre-appsync.exe'));
+end;
 
 [UninstallRun]
 ; stop only processes that run from this installation (never another Plasma instance), then make sure Explorer is back

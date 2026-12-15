@@ -16,6 +16,7 @@ The Plasma 6 desktop runs on Windows 11 from a Craft-built tree (`C:\CraftRoot`)
 | Companion mode (Explorer visible) | works |
 | "Hide mode" (`KFENETRE_MODE=replace`): Explorer keeps running, its taskbar is hidden and auto-hidden, restored on exit | works; no registry change |
 | Session watchdog (`kfenetre-session.exe`): restarts a crashed shell, falls back to Explorer after 3 crashes in 30 s, recovery hotkey **Ctrl+Alt+Shift+E** | works (tested with stand-in shells) |
+| `kfenetre-appsync` (Start Menu + Store/UWP apps -> `.desktop`, icons, `applications.menu`) | works; 163 entries on the dev PC |
 | `kfenetre-ctl` (`status`, `start`, `stop`, `restore`, `dump`) | works; `restore` forces Explorer's taskbar back even without a session |
 | Winlogon shell replacement | not done (needs an explicit HKCU opt-in) |
 | Panel as AppBar (work area, maximized windows stop at the panel) | works |
@@ -35,7 +36,7 @@ powershell -File tools\replace-mode-trial.ps1 :: hide mode, restores Explorer on
 tools\run-kapp.cmd dolphin.exe               :: run a Craft app with the shell environment
 ```
 
-One-time setup: `tools\gen-start-menu-apps.ps1` (Start Menu entries for the launcher) and `tools\first-run-config.ps1` (icon theme, wallpaper, pinned launchers; run with plasmashell stopped). To get Explorer back at any time, create `%LOCALAPPDATA%\kfenetre\restore-explorer.flag`.
+One-time setup: `kfenetre-appsync.exe` (Start Menu and Store/UWP apps for the launcher; `tools\gen-start-menu-apps.ps1` is the older script) and `tools\first-run-config.ps1` (icon theme, wallpaper, pinned launchers; run with plasmashell stopped). To get Explorer back at any time, create `%LOCALAPPDATA%\kfenetre\restore-explorer.flag`.
 
 Do not set `QT_STYLE_OVERRIDE` for plasmashell: it also hits QtQuick Controls and every applet fails to load.
 

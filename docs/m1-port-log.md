@@ -225,3 +225,10 @@ AppBar placement, global shortcuts daemon, tray applet.
 - `kfenetre-session.exe` and `kfenetre-ctl.exe` are built by `tools/ci-build.ps1` from the repository CMake build (unit tests run there) and shipped in `runtime\bin`; the installer adds Start Menu shortcuts (session companion/hide, status).
 - Still open in P0: `kfenetre-appsync` as a native tool (Start Menu + `shell:AppsFolder` -> `.desktop`; today `tools/gen-start-menu-apps.ps1`), `explorer/` Win-key interception.
 
+## P0: kfenetre-appsync (2026-12-15)
+- `src/apps`: native replacement for `tools/gen-start-menu-apps.ps1`. Sources: Start Menu `.lnk` files (all users + current user, `IShellLink`) and `shell:AppsFolder` (`IEnumShellItems`: Store/UWP apps such as Calculator, Terminal, Settings, plus desktop apps without a shortcut). Entries are merged by lower-cased name (Start Menu wins); uninstallers are dropped.
+- Icons come from `IShellItemImageFactory` (64 px, real shell icons including packaged apps) and are written as PNG with WIC; file names are stable slugs (`slugify`, FNV-1a fallback `app-<hash>` for non-ASCII names).
+- Packaged apps use `Exec="…/kfenetre-appsync.exe" --launch "<AppUserModelID>"` (`IApplicationActivationManager`, fallback `explorer shell:AppsFolder\<id>`): no backslash escaping in the Exec line.
+- Pure core (`appsync_core`: slug, Exec/.desktop/menu text, merge) is unit-tested (`test_appsync`); the COM part is Win32 only. Options: `--list`, `--apps-dir/--icons-dir/--menu-dir`, `--craft-root`, `--no-menu`, `--no-packaged`.
+- Dev PC: 163 entries (73 Start Menu, 90 packaged), 163 icons. Output verified by reading the generated files in a scratch directory; `--launch` and the effect on the live kickoff menu were not exercised yet.
+
