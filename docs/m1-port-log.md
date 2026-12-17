@@ -247,3 +247,11 @@ AppBar placement, global shortcuts daemon, tray applet.
 - **Launcher without KWin.** `ShellCorona::activateLauncherMenu` asked `org.kde.KWin` for the active output and silently did nothing when that failed, so neither Win nor Alt+F1 could ever open the launcher. Patch `0016` falls back to the primary screen.
 - Verified live (injected Win taps, `KFENETRE_ACCEPT_INJECTED=1` for the test only): first tap opens Kickoff and Windows Start stays closed, second tap closes it. Not verified with a physical keyboard, with the right Win key, or with the Windows IME active.
 - Remaining in P0 from the plan: nothing in `explorer/` beyond the taskbar hider and this hook.
+
+## P0: appsync watcher started with the shell (2026-12-16)
+
+`tools/launch-plasmashell.cmd` now starts `kfenetre-appsync --watch` next to the tray and global-shortcut
+host (log: `%LOCALAPPDATA%\kfenetre\appsync.log`, appended). It runs in `kfenetre-session`'s job object, so it dies
+with the session; a relaunch of the shell starts a second one that exits at once (named mutex). No C++ change in
+`kfenetre-session` itself. Checked: the launcher line starts the watcher and logs; not yet checked inside a full
+session restart.
