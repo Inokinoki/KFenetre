@@ -21,6 +21,8 @@ tasklist /fi "imagename eq kfenetre-globalaccel.exe" | find /i "kfenetre-globala
 rem notification-area host (Shell_TrayWnd -> StatusNotifierItem)
 powershell -NoProfile -Command "if(-not (@(Get-CimInstance Win32_Process -Filter \"Name='kfenetre-tray.exe'\")|?{$_.CommandLine -match '--watcher'})){exit 1}" || (start "" /b "%CRAFTROOT%\bin\kfenetre-tray.exe" --watcher & ping -n 3 127.0.0.1 >nul)
 powershell -NoProfile -Command "if(-not (@(Get-CimInstance Win32_Process -Filter \"Name='kfenetre-tray.exe'\")|?{$_.CommandLine -notmatch '--watcher'})){exit 1}" || start "" /b "%CRAFTROOT%\bin\kfenetre-tray.exe"
+rem app list watcher: keeps the Start Menu / Store .desktop entries and sycoca fresh (single instance via its own mutex)
+if exist "%CRAFTROOT%\bin\kfenetre-appsync.exe" start "" /b cmd /c ""%CRAFTROOT%\bin\kfenetre-appsync.exe" --watch >>"%LOCALAPPDATA%\kfenetre\appsync.log" 2>&1"
 rem Unique log per run: child apps (Dolphin...) inherit the handle and would block a fixed file next time.
 if not exist "%LOCALAPPDATA%\kfenetre\logs" mkdir "%LOCALAPPDATA%\kfenetre\logs"
 set "STAMP=%RANDOM%%RANDOM%"
