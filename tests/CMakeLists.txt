@@ -7,7 +7,12 @@ function(kfenetre_add_test name)
 endfunction()
 
 kfenetre_add_test(test_watchdogpolicy KFenetre::SessionCore)
+kfenetre_add_test(test_sessionoptions KFenetre::SessionCore)
+kfenetre_add_test(test_appsync KFenetre::AppSyncCore)
+kfenetre_add_test(test_watch KFenetre::AppSyncCore)
+kfenetre_add_test(test_ctloptions KFenetre::CtlCore)
 kfenetre_add_test(test_mode KFenetre::Core)
+kfenetre_add_test(test_metakey KFenetre::Core)
 kfenetre_add_test(test_windowsbuild KFenetre::Core)
 
 # Windows-only integration tests live in tests/win/ (added from M2).

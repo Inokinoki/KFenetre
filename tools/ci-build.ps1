@@ -78,7 +78,7 @@ $builds = @(
     @{ pkg = "plasma5support";          target = $PlasmaTarget;     patches = @("0005") },
     @{ pkg = "kactivitymanagerd";       target = $PlasmaTarget;     patches = @("0006") },
     @{ pkg = "kglobalacceld";           target = $PlasmaTarget;     patches = @("0008") },
-    @{ pkg = "plasma-workspace";        target = $PlasmaTarget;     patches = @("0003", "0011", "0013") },
+    @{ pkg = "plasma-workspace";        target = $PlasmaTarget;     patches = @("0003", "0011", "0013", "0015", "0016") },
     @{ pkg = "plasma-desktop";          target = $PlasmaTarget;     patches = @("0007") }
 )
 function Build-Patched($b) {
@@ -131,6 +131,13 @@ foreach ($p in "globalaccel", "tray") {
     if ($LASTEXITCODE) { throw "build of kfenetre-$p failed" }
     Copy-Item "$repo\build\$p\kfenetre-$p.exe" "$CraftRoot\bin\" -Force
 }
+# kfenetre-session (watchdog / hide mode / recovery hotkey), kfenetre-ctl and kfenetre-appsync come from the repository's own CMake build
+cmake -S $repo -B "$repo\build\repo" -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DKFENETRE_BUILD_TESTS=ON
+cmake --build "$repo\build\repo"
+if ($LASTEXITCODE) { throw "build of kfenetre-session / kfenetre-ctl failed" }
+ctest --test-dir "$repo\build\repo" --output-on-failure
+if ($LASTEXITCODE) { throw "unit tests failed" }
+Copy-Item "$repo\build\repo\src\session\kfenetre-session.exe", "$repo\build\repo\src\tools\kfenetre-ctl\kfenetre-ctl.exe", "$repo\build\repo\src\apps\kfenetre-appsync.exe" "$CraftRoot\bin\" -Force
 EndStep
 
 # ---- 6. packages -----------------------------------------------------------------------------------------------------

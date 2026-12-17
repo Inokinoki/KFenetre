@@ -1,0 +1,10 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -431,6 +431,7 @@
+     add_subdirectory(libkmpris)
+     add_subdirectory(wallpapers)
+     add_subdirectory(libdbusmenuqt)
++    add_subdirectory(runners/services)
+     add_subdirectory(applets/systemtray)
+     return()
+ endif()

@@ -211,3 +211,39 @@ AppBar placement, global shortcuts daemon, tray applet.
 ## Panel stacking and work area
 - Patch `0011`: the panel is re-raised (500 ms timer, `SetWindowPos(HWND_TOPMOST, NOACTIVATE)`) only when a `Shell_TrayWnd`/`Shell_SecondaryTrayWnd` sits above it in z-order.
 - Patch `0013`: `kfenetreApplyAppBar` clamps the reserved zone to the window extent and, with `KFENETRE_MODE=replace` (hide mode), skips `ABM_QUERYPOS`: Explorer's auto-hidden taskbar still counted there and left a gap above the panel under maximized windows. Verified by the user.
+
+## M2 safety net: kfenetre-session (2026-12-15)
+- `src/session/main_win.cpp` (plain Win32, no Qt) runs `launch-plasmashell.cmd` in a job object, restarts it on a non-zero exit (`WatchdogPolicy`: 3 crashes in 30 s => fallback), and in `--mode hide` hides/auto-hides Explorer's taskbar (`src/explorer`, port of `replace-mode-trial.ps1`) and runs Plasma with `KFENETRE_MODE=replace`.
+- Recovery without Plasma: **Ctrl+Alt+Shift+E** (`RegisterHotKey` in the session's own message loop) or the flag file `%LOCALAPPDATA%\kfenetre\restore-explorer.flag` => kill the whole job, force the taskbar back, start Explorer if missing, exit. Log: `%LOCALAPPDATA%\kfenetre\session.log`.
+- Normal exit paths only undo what the session did (`restore()`); emergency paths use `forceRestore()`.
+- Tested in the interactive session with stand-in launchers (clean quit, crash loop, hotkey via `keybd_event`, flag file): all end with Explorer running. Hide mode itself was not re-tested through the new exe (the old script was hiding the taskbar at the time).
+- Not done: packaging the exe (add to `tools/package.ps1` / installer shortcuts), `kfenetre-ctl`, autostart/Winlogon.
+
+## P0: kfenetre-ctl (2026-12-15)
+- `src/tools/kfenetre-ctl`: `status` (Windows build, Explorer taskbar, session/plasmashell/tray processes, pending flag), `start [--mode companion|hide]` (detached `kfenetre-session`), `stop` (flag file, waits for the session), `restore` (emergency: flag + force the taskbar back, restore the AppBar state the session saved in `%LOCALAPPDATA%\kfenetre\taskbar-state.txt`, start Explorer if missing), `dump [--out file]` (bug-report text: status, env, tails of session/trial/plasmashell logs).
+- The session writes `taskbar-state.txt` while hide mode is active so a separate process can undo the auto-hide.
+- `kfenetre-session.exe` and `kfenetre-ctl.exe` are built by `tools/ci-build.ps1` from the repository CMake build (unit tests run there) and shipped in `runtime\bin`; the installer adds Start Menu shortcuts (session companion/hide, status).
+- Still open in P0: `kfenetre-appsync` as a native tool (Start Menu + `shell:AppsFolder` -> `.desktop`; today `tools/gen-start-menu-apps.ps1`), `explorer/` Win-key interception.
+
+## P0: kfenetre-appsync (2026-12-15)
+- `src/apps`: native replacement for `tools/gen-start-menu-apps.ps1`. Sources: Start Menu `.lnk` files (all users + current user, `IShellLink`) and `shell:AppsFolder` (`IEnumShellItems`: Store/UWP apps such as Calculator, Terminal, Settings, plus desktop apps without a shortcut). Entries are merged by lower-cased name (Start Menu wins); uninstallers are dropped.
+- Icons come from `IShellItemImageFactory` (64 px, real shell icons including packaged apps) and are written as PNG with WIC; file names are stable slugs (`slugify`, FNV-1a fallback `app-<hash>` for non-ASCII names).
+- Packaged apps use `Exec="…/kfenetre-appsync.exe" --launch "<AppUserModelID>"` (`IApplicationActivationManager`, fallback `explorer shell:AppsFolder\<id>`): no backslash escaping in the Exec line.
+- Pure core (`appsync_core`: slug, Exec/.desktop/menu text, merge) is unit-tested (`test_appsync`); the COM part is Win32 only. Options: `--list`, `--apps-dir/--icons-dir/--menu-dir`, `--craft-root`, `--no-menu`, `--no-packaged`.
+- Dev PC: 163 entries (73 Start Menu, 90 packaged), 163 icons. Output verified by reading the generated files in a scratch directory; `--launch` and the effect on the live kickoff menu were not exercised yet.
+
+
+## P0: kfenetre-appsync --watch (2026-12-15)
+- `kfenetre-appsync --watch` keeps the application list current. Triggers: `ReadDirectoryChangesW` on both Start Menu `Programs` trees, `RegNotifyChangeKeyValue` on the AppModel package repository (`HKCU` and `HKLM`, the Store/MSIX signal), and a safety-net rescan every `--rescan-interval <minutes>` (default 10, `0` = events only; also `KFENETRE_APPSYNC_RESCAN_MINUTES`, the flag wins; clamped to 1..1440, invalid values are rejected).
+- Pure `WatchScheduler` (`watch_core`, `test_watch`): 2 s debounce after the last event, forced scan after 30 s of continuous events, timer counted from the last scan. A buffer overflow is just another event.
+- A pass rewrites only `.desktop`/menu files whose content differs, keeps existing icons (only the startup pass re-renders them) and removes stale `kfenetre-*.desktop`. When something changed it runs `kbuildsycoca6` (`--no-sycoca` to skip) and schedules one follow-up pass: the shell's AppsFolder lags behind the Start Menu, so a deleted shortcut briefly shows up as a "packaged" entry.
+- One watcher per applications directory (named mutex). Stop with Ctrl+C or by killing the process.
+- Verified on the dev PC (scratch and real profile): add and delete of a Start Menu shortcut is picked up within about 3 s, `ksycoca6` is rebuilt, the 1-minute timer pass reports "unchanged" and writes nothing. Not verified: the registry (Store install) trigger with a real install, and that a running Kickoff redraws without a restart. The watcher is not started by the session yet.
+
+## P0: launcher search and the Win key (2026-12-15)
+- **App-name search.** On Windows the plasma-workspace build returns before `runners/`, so Kickoff had no runner except System Settings ("calc" found nothing). Patch `0015` adds `runners/services` to the minimal Windows shell (`krunner_services` builds unchanged against KIO/KService/Activities). The plugin ends up in `plugins\kf6\krunner`, which `package.ps1` already stages. Plasma has to be restarted once to load it.
+- **Latin keywords.** Store apps carry localized names ("计算器"), so typing "calc" matched nothing even with the runner. `appsync` now writes `Keywords=` derived from the package name (`Microsoft.WindowsCalculator_…!App` -> `WindowsCalculator;Windows;Calculator;Windows Calculator`) or the program name of a shortcut (`keywordsFor`, unit-tested). Verified on the live desktop: "calc" lists 计算器.
+- **Win key.** `kfenetre-globalaccel`'s keyboard hook now recognises a lone Win tap (`MetaKeyTracker`, pure, `test_metakey`: auto-repeat, Win+key combos, both Win keys). A tap calls `org.kde.PlasmaShell.activateLauncherMenu` on the session bus (what KWin's modifier-only "Meta" shortcut does) and injects an unassigned key (0xFF) between Win-down and Win-up so Windows does not open Start. It only does this while `org.kde.plasmashell` is on the bus (`QDBusServiceWatcher`): without the shell, Win keeps opening Start. Win+key combinations are untouched.
+- **Launcher without KWin.** `ShellCorona::activateLauncherMenu` asked `org.kde.KWin` for the active output and silently did nothing when that failed, so neither Win nor Alt+F1 could ever open the launcher. Patch `0016` falls back to the primary screen.
+- Verified live (injected Win taps, `KFENETRE_ACCEPT_INJECTED=1` for the test only): first tap opens Kickoff and Windows Start stays closed, second tap closes it. Not verified with a physical keyboard, with the right Win key, or with the Windows IME active.
+- Remaining in P0 from the plan: nothing in `explorer/` beyond the taskbar hider and this hook.

@@ -1,3 +1,4 @@
+# LEGACY: superseded by kfenetre-appsync.exe (also lists Store/UWP apps). Kept as a fallback for trees built without it.
 # Generates freedesktop .desktop entries from the Windows Start Menu so the Plasma
 # application launcher (kickoff / KService) has applications to show.
 # Output: %LOCALAPPDATA%\applications\kfenetre-*.desktop, icons in %LOCALAPPDATA%\kfenetre\icons,
